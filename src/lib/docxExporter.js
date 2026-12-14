@@ -128,7 +128,14 @@ function buildLessonPlanDocx(doc, isFreeUser) {
     kvPairRow('SUBJECT:', m.subject, 'WEEK ENDING:', m.weekEnding),
     kvPairRow('CLASS:', m.className, 'CLASS SIZE:', String(m.classSize)),
     kvPairRow('DURATION:', m.duration, 'STRAND:', m.strand),
-    fullSpanRow('SUB-STRAND / TOPIC:', `${m.subStrand} — ${m.topic}`),
+    fullSpanRow(
+      'SUB-STRAND / TOPIC:',
+      m.subStrand &&
+        m.topic &&
+        m.subStrand.trim().toLowerCase() !== m.topic.trim().toLowerCase()
+        ? `${m.subStrand} — ${m.topic}`
+        : m.topic || m.subStrand || ''
+    ),
     fullSpanRow('CONTENT STANDARD:', m.contentStandard),
     fullSpanRow('INDICATOR(S):', m.indicator),
     fullSpanRow('PERFORMANCE INDICATOR:', m.performanceIndicator),
@@ -168,6 +175,7 @@ function buildLessonPlanDocx(doc, isFreeUser) {
         ...doc.days.map(
           (d) =>
             new TableRow({
+              cantSplit: true,
               children: [
                 cell([p(d.day, { bold: true, size: 18 }), p(d.focus, { italics: true, size: 17 })], {
                   widthPct: 16,
@@ -186,7 +194,7 @@ function buildLessonPlanDocx(doc, isFreeUser) {
                   [
                     p(d.phase3Reflection, { size: 18 }),
                     p(`Assessment Cue: ${d.assessmentCue || ''}`, { bold: true, size: 17, before: 80 }),
-                    p(`Remarks: ${d.remarks || ''}`, { italics: true, size: 17, before: 60 }),
+                    p(`Remarks: ${d.remarks || '__________________________'}`, { italics: true, size: 17, before: 60 }),
                   ],
                   { widthPct: 24 }
                 ),
@@ -219,6 +227,7 @@ function buildLessonPlanDocx(doc, isFreeUser) {
         ...doc.days.map(
           (d) =>
             new TableRow({
+              cantSplit: true,
               children: [
                 cell(
                   [
@@ -233,7 +242,7 @@ function buildLessonPlanDocx(doc, isFreeUser) {
                 cell(
                   [
                     p(d.phase3Reflection, { size: 18 }),
-                    p(`Remarks: ${d.remarks || ''}`, { italics: true, size: 17, before: 80 }),
+                    p(`Remarks: ${d.remarks || '__________________________'}`, { italics: true, size: 17, before: 80 }),
                   ],
                   { widthPct: 22 }
                 ),
@@ -334,6 +343,7 @@ function buildSchemeDocx(doc, isFreeUser) {
               ...doc.weeks.map(
                 (w) =>
                   new TableRow({
+                    cantSplit: true,
                     children: [
                       cell(w.week, { widthPct: 8, textOpts: { bold: true, size: 18 } }),
                       cell(w.weekEnding, { widthPct: 12, textOpts: { size: 18 } }),

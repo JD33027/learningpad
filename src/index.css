@@ -99,6 +99,15 @@
     background-color: transparent !important;
     box-shadow: none !important;
   }
+  .lp-avoid-break,
+  #lp-print-sheet tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .lp-page-break {
+    break-before: page !important;
+    page-break-before: always !important;
+  }
   .no-print {
     display: none !important;
   }

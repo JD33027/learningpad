@@ -153,7 +153,7 @@ function buildLocalLessonPlan(input) {
       learnerActivities: dayFocuses[i].learnerAct,
       phase3Reflection: dayFocuses[i].reflection,
       assessmentCue: dayFocuses[i].dok,
-      remarks: 'Lesson delivered as planned. (Teacher fills post-lesson remarks after teaching.)',
+      remarks: '',
     })),
   };
 }
@@ -237,7 +237,7 @@ function buildLocalScheme(input) {
 function buildLocalExam(input) {
   const subject = input.subject || 'Integrated Science';
   const topics = (input.topics || 'Core Term Topics')
-    .split(/[\n,;]+/)
+    .split(/(?:[\n;]+|,(?![^(]*\)))/)
     .map((t) => t.trim())
     .filter(Boolean);
   const safeTopics = topics.length ? topics : [`${subject} Core Concepts`];
@@ -325,28 +325,46 @@ function buildLocalExam(input) {
  */
 export async function generateDocument(docType, input) {
   if (isSupabaseConfigured && supabase) {
-    try {
-      const { data, error } = await supabase.functions.invoke('generate-lesson-doc', {
-        body: { docType, input },
-      });
-      if (!error && data?.document) {
-        const doc = data.document;
-        if (doc.docType === 'exam' && doc.meta) {
-          const objMarks = Array.isArray(doc.objectives) ? doc.objectives.length : 0;
-          const theoryMarks = Array.isArray(doc.theory)
-            ? doc.theory.reduce((sum, q) => sum + (Number(q.marks) || 15), 0)
-            : 0;
-          doc.meta.totalMarks = objMarks + theoryMarks;
+    let lastError = null;
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      try {
+        const { data, error } = await supabase.functions.invoke('generate-lesson-doc', {
+          body: { docType, input },
+        });
+        if (!error && data?.document) {
+          const doc = data.document;
+          if (doc.docType === 'exam' && doc.meta) {
+            const objMarks = Array.isArray(doc.objectives) ? doc.objectives.length : 0;
+            const theoryMarks = Array.isArray(doc.theory)
+              ? doc.theory.reduce((sum, q) => sum + (Number(q.marks) || 15), 0)
+              : 0;
+            doc.meta.totalMarks = objMarks + theoryMarks;
+          }
+          if (doc.docType === 'lesson_plan' && doc.meta) {
+            const wk = String(doc.meta.weekNumber || input.weekNumber || 'Week 1').trim();
+            doc.meta.weekNumber = /^week\s+/i.test(wk) ? wk : `Week ${wk}`;
+            if (/^\d{4}-\d{2}-\d{2}$/.test(String(doc.meta.weekEnding || ''))) {
+              doc.meta.weekEnding = formatReadableDate(doc.meta.weekEnding);
+            }
+          }
+          return doc;
         }
-        return doc;
+        lastError = error || new Error(data?.error || 'Drafting service returned an empty sheet.');
+      } catch (err) {
+        lastError = err;
       }
-    } catch (err) {
-      console.warn('Edge AI fallback to instant NaCCA engine:', err);
+      if (attempt < 2) {
+        await new Promise((r) => setTimeout(r, 900));
+      }
     }
+    throw new Error(
+      lastError?.message ||
+        'Our drafting desk is momentarily busy — please tap Draft again (no credit was deducted).'
+    );
   }
 
-  // Brief realistic studio pause for smooth UX
-  await new Promise((r) => setTimeout(r, 950));
+  // Offline / unconfigured local preview fallback only
+  await new Promise((r) => setTimeout(r, 750));
 
   if (docType === 'scheme') return buildLocalScheme(input);
   if (docType === 'exam') return buildLocalExam(input);

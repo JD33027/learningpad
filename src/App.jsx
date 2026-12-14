@@ -48,6 +48,7 @@ import PricingModal from './components/PricingModal';
 import TeacherProfileModal from './components/TeacherProfileModal';
 import AuthModal from './components/AuthModal';
 import AdminDashboard from './components/AdminDashboard';
+import LegalPage from './components/LegalPage';
 
 const STORAGE_KEYS = {
   profile: 'learningpad_gh_profile_v1',
@@ -104,6 +105,12 @@ export default function App() {
   const [isAdminRoute, setIsAdminRoute] = useState(() =>
     window.location.pathname.startsWith('/admin')
   );
+  const [legalRoute, setLegalRoute] = useState(() => {
+    const p = window.location.pathname;
+    if (p.startsWith('/privacy')) return 'privacy';
+    if (p.startsWith('/terms')) return 'terms';
+    return '';
+  });
 
   // Custom subject toggle states for Lesson Plan, Scheme, and Exam
   const [customLessonSubjectMode, setCustomLessonSubjectMode] = useState(false);
@@ -131,7 +138,7 @@ export default function App() {
     daysPerWeek: 5,
     duration: '60 mins',
     competencies: [CORE_COMPETENCIES[0], CORE_COMPETENCIES[1], CORE_COMPETENCIES[3]],
-    tlrs: 'NaCCA Curriculum, Manila cards, sand, water, filter paper, funnel, beaker, chalkboard',
+    tlrs: '',
   }));
 
   // Scheme of Learning Form State
@@ -180,7 +187,9 @@ export default function App() {
     if (ref) setPendingRefBanner(ref);
 
     const onPop = () => {
-      setIsAdminRoute(window.location.pathname.startsWith('/admin'));
+      const p = window.location.pathname;
+      setIsAdminRoute(p.startsWith('/admin'));
+      setLegalRoute(p.startsWith('/privacy') ? 'privacy' : p.startsWith('/terms') ? 'terms' : '');
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -378,8 +387,11 @@ export default function App() {
       setLibrary((prev) => [docWithId, ...prev].slice(0, 40));
       setActiveDoc(docWithId);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } catch {
-      showToast('Could not draft the sheet right now. Please try again.');
+    } catch (err) {
+      showToast(
+        err?.message ||
+          'Our drafting desk is momentarily busy — please tap Draft again (no credit was deducted).'
+      );
     } finally {
       setIsGenerating(false);
     }
@@ -482,13 +494,32 @@ export default function App() {
 
   const openAdminRoute = () => {
     window.history.pushState({}, '', '/admin');
+    setLegalRoute('');
     setIsAdminRoute(true);
   };
 
   const exitAdminRoute = () => {
     window.history.pushState({}, '', '/');
     setIsAdminRoute(false);
+    setLegalRoute('');
   };
+
+  const openLegalRoute = (kind) => {
+    window.history.pushState({}, '', `/${kind}`);
+    setIsAdminRoute(false);
+    setLegalRoute(kind);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (legalRoute) {
+    return (
+      <LegalPage
+        type={legalRoute}
+        onBack={exitAdminRoute}
+        onSwitch={(kind) => openLegalRoute(kind)}
+      />
+    );
+  }
 
   const navItems = [
     { id: 'lesson', label: 'Lesson Plan', short: 'Lesson', icon: BookOpen },
@@ -1135,13 +1166,16 @@ export default function App() {
                             </div>
 
                             <div>
-                              <label className="block font-semibold text-[#5A6560]">TLRs</label>
+                              <label className="block font-semibold text-[#5A6560]">
+                                TLRs (leave blank to auto-match subject)
+                              </label>
                               <input
                                 type="text"
                                 value={lessonForm.tlrs}
                                 onChange={(e) =>
                                   setLessonForm({ ...lessonForm, tlrs: e.target.value })
                                 }
+                                placeholder="Auto-selected for this subject & topic"
                                 className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2.5 py-1.5"
                               />
                             </div>
@@ -1610,6 +1644,37 @@ export default function App() {
           </div>
         )}
       </main>
+
+      {/* Quiet Institutional Footer with Public Legal Links (required for Google OAuth Branding) */}
+      <footer className="no-print border-t border-[#DDD7C9] bg-[#FDFCF9]/80 px-4 py-5 pb-24 text-center text-[11px] text-[#5A6560] lg:pb-6">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
+          <p>
+            <strong className="text-[#132620]">LearningPad GH</strong> — Ghana GES &amp; NaCCA Teacher Desk
+          </p>
+          <div className="flex items-center gap-4 font-semibold">
+            <a
+              href="/privacy"
+              onClick={(e) => {
+                e.preventDefault();
+                openLegalRoute('privacy');
+              }}
+              className="hover:text-[#132620] hover:underline"
+            >
+              Privacy Policy
+            </a>
+            <a
+              href="/terms"
+              onClick={(e) => {
+                e.preventDefault();
+                openLegalRoute('terms');
+              }}
+              className="hover:text-[#132620] hover:underline"
+            >
+              Terms of Service
+            </a>
+          </div>
+        </div>
+      </footer>
 
       {/* Mobile Native Bottom Navigation Dock (Hidden when viewing finished sheet) */}
       {!activeDoc && (

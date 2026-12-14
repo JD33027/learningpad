@@ -389,7 +389,13 @@ function LessonPlanSheet({ doc, isShs, isFreeUser, onMetaChange, onDayChange }) 
               </th>
               <td colSpan={3} className="border border-[#B9B3A5] px-2 py-1.5 font-medium">
                 <EditableText
-                  value={`${m.subStrand} — ${m.topic}`}
+                  value={
+                    m.subStrand &&
+                    m.topic &&
+                    m.subStrand.trim().toLowerCase() !== m.topic.trim().toLowerCase()
+                      ? `${m.subStrand} — ${m.topic}`
+                      : m.topic || m.subStrand || ''
+                  }
                   onChange={(v) => onMetaChange('topic', v)}
                 />
               </td>
@@ -594,7 +600,7 @@ function LessonPlanSheet({ doc, isShs, isFreeUser, onMetaChange, onDayChange }) 
                       Remarks
                     </span>
                     <EditableText
-                      value={d.remarks}
+                      value={d.remarks || '__________________________'}
                       onChange={(v) => onDayChange(idx, 'remarks', v)}
                       className="text-xs italic text-[#4F5B56]"
                       multiline
@@ -719,7 +725,7 @@ function ExamSheet({
         </div>
         <div className="space-y-4">
           {(doc.objectives || []).map((q, qIdx) => (
-            <div key={q.number} className="text-sm">
+            <div key={q.number} className="lp-avoid-break text-sm">
               <div className="flex items-start gap-1.5 font-semibold">
                 <span>{q.number}.</span>
                 <EditableText
@@ -746,7 +752,7 @@ function ExamSheet({
         </div>
         <div className="space-y-5">
           {(doc.theory || []).map((q, qIdx) => (
-            <div key={q.number} className="text-sm">
+            <div key={q.number} className="lp-avoid-break text-sm">
               <p className="font-bold">
                 Question {q.number}{' '}
                 <span className="font-medium text-[#1C5D4A]">({q.marks} Marks)</span>
@@ -767,7 +773,7 @@ function ExamSheet({
       </div>
 
       {showMarkingScheme && (
-        <div className="mt-8 border-t-2 border-dashed border-[#1C5D4A] pt-6">
+        <div className="lp-page-break mt-8 border-t-2 border-dashed border-[#1C5D4A] pt-6">
           <div className="mb-4 text-center">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#1C5D4A]">
               Official Marking Scheme — Teacher Copy
@@ -801,7 +807,7 @@ function ExamSheet({
                 {(doc.theory || []).map((q) => (
                   <div
                     key={q.number}
-                    className="rounded-lg border border-[#D9D3C5] bg-[#F8F5EE] p-3 text-xs sm:text-sm"
+                    className="lp-avoid-break rounded-lg border border-[#D9D3C5] bg-[#F8F5EE] p-3 text-xs sm:text-sm"
                   >
                     <p className="font-bold">
                       Question {q.number} ({q.marks} Marks)
@@ -826,7 +832,7 @@ function ExamSheet({
 
 function VettingBox({ isShs }) {
   return (
-    <div className="border border-[#3B4A44] bg-[#F8F5EE] p-3.5 text-xs text-[#132620]">
+    <div className="lp-avoid-break border border-[#3B4A44] bg-[#F8F5EE] p-3.5 text-xs text-[#132620]">
       <p className="font-bold uppercase tracking-wider">
         {isShs ? 'HOD / Academic Supervisor Vetting' : 'Headteacher / SISO Vetting'}
       </p>
