@@ -289,7 +289,8 @@ export default function App() {
     const lvl = EDUCATION_LEVELS.find((l) => l.key === newLevelKey) || EDUCATION_LEVELS[2];
     const subjects = SUBJECTS_BY_LEVEL[newLevelKey] || SUBJECTS_BY_LEVEL.jhs;
     const firstSubject = subjects[0];
-    const firstPreset = (NACCA_STRAND_PRESETS[firstSubject] || [])[0];
+    const presets = NACCA_STRAND_PRESETS[firstSubject] || [];
+    const firstPreset = presets[0];
 
     setter((prev) => ({
       ...prev,
@@ -304,7 +305,37 @@ export default function App() {
             topic: firstPreset.subStrand,
           }
         : {}),
+      ...(prev.topics !== undefined
+        ? {
+            topics: presets.length
+              ? presets.map((p) => p.subStrand).join('; ')
+              : '',
+          }
+        : {}),
     }));
+  };
+
+  const handleExamSubjectChange = (newSubject) => {
+    const presets = NACCA_STRAND_PRESETS[newSubject] || [];
+    setExamForm((prev) => ({
+      ...prev,
+      subject: newSubject,
+      topics: presets.length ? presets.map((p) => p.subStrand).join('; ') : '',
+    }));
+  };
+
+  const toggleExamTopicChip = (subStrand) => {
+    setExamForm((prev) => {
+      const currentList = (prev.topics || '')
+        .split(/(?:[\n;]+|,(?![^(]*\)))/)
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const exists = currentList.some((t) => t.toLowerCase() === subStrand.toLowerCase());
+      const nextList = exists
+        ? currentList.filter((t) => t.toLowerCase() !== subStrand.toLowerCase())
+        : [...currentList, subStrand];
+      return { ...prev, topics: nextList.join('; ') };
+    });
   };
 
   const handleLessonSubjectChange = (newSubject) => {
@@ -1549,10 +1580,10 @@ export default function App() {
                             onChange={(e) => {
                               if (e.target.value === '__custom__') {
                                 setCustomExamSubjectMode(true);
-                                setExamForm({ ...examForm, subject: '' });
+                                setExamForm((prev) => ({ ...prev, subject: '', topics: '' }));
                               } else {
                                 setCustomExamSubjectMode(false);
-                                setExamForm({ ...examForm, subject: e.target.value });
+                                handleExamSubjectChange(e.target.value);
                               }
                             }}
                             className="w-full rounded-lg border border-[#D4CEC0] bg-white px-2.5 py-2.5 text-sm font-medium"
@@ -1584,9 +1615,9 @@ export default function App() {
                       </div>
 
                       <div>
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                           <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
-                            2 · Topics Covered
+                            2 · Topics You Taught This Term
                           </label>
                           {(NACCA_STRAND_PRESETS[examForm.subject] || []).length > 0 && (
                             <button
@@ -1594,21 +1625,51 @@ export default function App() {
                               onClick={() => {
                                 const list = NACCA_STRAND_PRESETS[examForm.subject]
                                   .map((p) => p.subStrand)
-                                  .join(', ');
+                                  .join('; ');
                                 setExamForm((prev) => ({ ...prev, topics: list }));
                               }}
                               className="text-[11px] font-semibold text-[#1C5D4A] underline"
                             >
-                              Fill NaCCA topics
+                              Select all NaCCA topics
                             </button>
                           )}
                         </div>
+                        <p className="mt-0.5 text-[11px] text-[#6B7570]">
+                          All exam questions &amp; marking schemes will be set strictly from the topics below.
+                        </p>
+
+                        {(NACCA_STRAND_PRESETS[examForm.subject] || []).length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {NACCA_STRAND_PRESETS[examForm.subject].map((p, idx) => {
+                              const included = (examForm.topics || '')
+                                .toLowerCase()
+                                .includes(p.subStrand.toLowerCase());
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => toggleExamTopicChip(p.subStrand)}
+                                  className={`rounded-md border px-2 py-1 text-left text-[11px] font-semibold transition ${
+                                    included
+                                      ? 'border-[#132620] bg-[#132620] text-[#FDFCF9]'
+                                      : 'border-[#D9D3C5] bg-[#FAF8F3] text-[#4F5B56] hover:border-[#132620]'
+                                  }`}
+                                >
+                                  {included ? '✓ ' : '+ '}
+                                  {p.subStrand.split('(')[0].trim()}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+
                         <textarea
                           rows={3}
                           required
                           value={examForm.topics}
                           onChange={(e) => setExamForm({ ...examForm, topics: e.target.value })}
-                          className="mt-1.5 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2 text-sm focus:border-[#132620] focus:outline-none"
+                          placeholder={`Type the ${examForm.subject || 'subject'} topics you taught this term (separated by semicolons or commas)...`}
+                          className="mt-2 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2 text-sm focus:border-[#132620] focus:outline-none"
                         />
                       </div>
 
