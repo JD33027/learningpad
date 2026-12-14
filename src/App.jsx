@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   BookOpen,
   CalendarRange,
@@ -584,8 +585,11 @@ export default function App() {
             </div>
           </button>
 
-          {/* Desktop Center Navigation (Quiet Underline Style) */}
-          <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary tools">
+          {/* Desktop Center Navigation (Sliding Spring Pill) */}
+          <nav
+            className="hidden items-center gap-0.5 rounded-xl border border-[#E5E0D5] bg-[#F4F1EA] p-1 lg:flex"
+            aria-label="Primary tools"
+          >
             {navItems.map((item) => {
               const active = !activeDoc && activeTab === item.id;
               return (
@@ -596,13 +600,18 @@ export default function App() {
                     setActiveDoc(null);
                     setActiveTab(item.id);
                   }}
-                  className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
-                    active
-                      ? 'bg-[#132620] text-[#FDFCF9]'
-                      : 'text-[#4F5B56] hover:bg-[#EFECE4] hover:text-[#132620]'
+                  className={`relative rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
+                    active ? 'text-[#FDFCF9]' : 'text-[#4F5B56] hover:text-[#132620]'
                   }`}
                 >
-                  {item.label}
+                  {active && (
+                    <motion.span
+                      layoutId="desktopNavPill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-lg bg-[#132620] shadow-xs"
+                    />
+                  )}
+                  <span className="relative z-10">{item.label}</span>
                 </button>
               );
             })}
@@ -641,16 +650,17 @@ export default function App() {
               )}
             </button>
 
-            <button
+            <motion.button
+              whileTap={{ scale: 0.96 }}
               type="button"
               onClick={() => setPricingOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#132620] px-3 py-1.5 text-xs font-bold text-[#FDFCF9] transition hover:bg-[#1E3B32]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#132620] px-3 py-1.5 text-xs font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1E3B32]"
             >
               <span className="h-2 w-2 rounded-full bg-[#E5B869]" />
               <span>
                 {credits} {credits === 1 ? 'Credit' : 'Credits'}
               </span>
-            </button>
+            </motion.button>
           </div>
         </div>
       </header>
@@ -673,12 +683,20 @@ export default function App() {
           </div>
         )}
 
-        {toast && (
-          <div className="no-print mb-4 flex items-center gap-2 rounded-lg border border-[#1C5D4A]/30 bg-[#EEF5F2] px-4 py-2.5 text-xs font-semibold text-[#132620] sm:text-sm">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1C5D4A]" />
-            <span>{toast}</span>
-          </div>
-        )}
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              initial={{ opacity: 0, y: -10, scale: 0.98 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: -8, scale: 0.98 }}
+              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
+              className="no-print mb-4 flex items-center gap-2 rounded-xl border border-[#1C5D4A]/30 bg-[#EEF5F2] px-4 py-2.5 text-xs font-semibold text-[#132620] shadow-xs sm:text-sm"
+            >
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1C5D4A]" />
+              <span>{toast}</span>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {activeDoc ? (
           <DocumentPreview
@@ -712,24 +730,46 @@ export default function App() {
 
               <form
                 onSubmit={handleQuickPromptSubmit}
-                className="flex items-center gap-2 rounded-xl border border-[#CFC9B9] bg-[#FDFCF9] p-1.5 shadow-xs transition focus-within:border-[#132620]"
+                className="lp-panel flex items-center gap-2 rounded-2xl p-1.5 transition-all focus-within:border-[#132620] focus-within:shadow-md"
               >
                 <input
                   type="text"
                   value={quickPrompt}
                   onChange={(e) => setQuickPrompt(e.target.value)}
                   placeholder='Try: "B7 Science Week 4 Separation of Mixtures" or "SHS 1 Core Math Trigonometry"'
-                  className="w-full bg-transparent px-3 py-2 text-xs text-[#132620] placeholder:text-[#868F8A] focus:outline-none sm:text-sm"
+                  className="w-full bg-transparent px-3.5 py-2 text-xs text-[#132620] placeholder:text-[#868F8A] focus:outline-none sm:text-sm"
                 />
-                <button
+                <motion.button
+                  whileTap={{ scale: 0.97 }}
                   type="submit"
                   disabled={!quickPrompt.trim() || isGenerating}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#132620] px-3.5 py-2 text-xs font-bold text-[#FDFCF9] transition hover:bg-[#1D3B32] disabled:opacity-40"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#132620] px-4 py-2.5 text-xs font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1D3B32] disabled:opacity-40"
                 >
                   <span>Quick Draft</span>
                   <CornerDownLeft className="h-3.5 w-3.5 text-[#E5B869]" />
-                </button>
+                </motion.button>
               </form>
+
+              {/* Quick Natural Prompt Suggestions */}
+              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                <span className="text-[11px] font-medium text-[#6B7570]">Quick try:</span>
+                {[
+                  'B7 Science Week 4 Separation of Mixtures',
+                  'SHS 1 Core Math Trigonometry',
+                  'JHS 2 Social Studies End of Term Exam',
+                ].map((suggestion) => (
+                  <motion.button
+                    key={suggestion}
+                    type="button"
+                    whileHover={{ y: -1 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => setQuickPrompt(suggestion)}
+                    className="rounded-full border border-[#DDD7C9] bg-[#FDFCF9]/80 px-2.5 py-1 text-[11px] font-medium text-[#36443F] transition hover:border-[#132620] hover:bg-white hover:text-[#132620]"
+                  >
+                    {suggestion}
+                  </motion.button>
+                ))}
+              </div>
             </section>
 
             {/* LIBRARY VIEW (Full width when Library tab selected) */}
@@ -854,11 +894,19 @@ export default function App() {
             ) : (
               /* SPLIT DESK: Left 3-Tap Rail + Right Live Paper Blueprint */
               <div className="grid items-start gap-6 lg:grid-cols-[410px_1fr]">
-                {/* LEFT RAIL: Clean 3-Step Stationery Panel */}
-                <div className="rounded-xl border border-[#D9D3C5] bg-[#FDFCF9] p-4 shadow-xs sm:p-5">
+                {/* LEFT RAIL: Clean 3-Step Frosted Stationery Panel */}
+                <motion.div
+                  layout
+                  transition={{ type: 'spring', stiffness: 300, damping: 30 }}
+                  className="lp-panel rounded-2xl p-4 sm:p-5"
+                >
                   {/* TAB 1: LESSON PLANNER (3-Tap Focused Flow) */}
                   {activeTab === 'lesson' && (
-                    <form
+                    <motion.form
+                      key="lesson-form"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.22 }}
                       onSubmit={(e) => {
                         e.preventDefault();
                         runGeneration('lesson_plan', lessonForm);
@@ -876,7 +924,7 @@ export default function App() {
                           </span>
                         </div>
 
-                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-[#EFECE4] p-1">
+                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl bg-[#ECE8DE] p-1">
                           {EDUCATION_LEVELS.map((lvl) => {
                             const active = lessonForm.levelKey === lvl.key;
                             const short =
@@ -892,13 +940,18 @@ export default function App() {
                                 key={lvl.key}
                                 type="button"
                                 onClick={() => handleLevelChange(setLessonForm, lvl.key)}
-                                className={`rounded-md py-2 text-xs font-bold transition ${
-                                  active
-                                    ? 'bg-[#FDFCF9] text-[#132620] shadow-xs'
-                                    : 'text-[#5A6560] hover:text-[#132620]'
+                                className={`relative rounded-lg py-2 text-xs font-bold transition-colors ${
+                                  active ? 'text-[#132620]' : 'text-[#5A6560] hover:text-[#132620]'
                                 }`}
                               >
-                                {short}
+                                {active && (
+                                  <motion.span
+                                    layoutId="lessonLevelPill"
+                                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                    className="absolute inset-0 rounded-lg bg-[#FDFCF9] shadow-xs"
+                                  />
+                                )}
+                                <span className="relative z-10">{short}</span>
                               </button>
                             );
                           })}
@@ -1036,8 +1089,17 @@ export default function App() {
                           </span>
                         </button>
 
-                        {showLessonDetails && (
-                          <div className="space-y-3 border-t border-[#E5E0D5] p-3 text-xs">
+                        <AnimatePresence initial={false}>
+                          {showLessonDetails && (
+                            <motion.div
+                              key="lesson-details"
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: 'auto', opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                              className="overflow-hidden"
+                            >
+                              <div className="space-y-3 border-t border-[#E5E0D5] p-3 text-xs">
                             <div className="grid grid-cols-2 gap-2.5">
                               <div>
                                 <label className="block font-semibold text-[#5A6560]">Strand</label>
@@ -1182,13 +1244,17 @@ export default function App() {
                               />
                             </div>
                           </div>
-                        )}
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
                       </div>
 
-                      <button
+                      <motion.button
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.98 }}
                         type="submit"
                         disabled={isGenerating}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1D3B32] disabled:opacity-60"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-sm transition hover:bg-[#1D3B32] disabled:opacity-60"
                       >
                         {isGenerating ? (
                           <>
@@ -1201,13 +1267,17 @@ export default function App() {
                             <ArrowRight className="h-4 w-4 text-[#E5B869]" />
                           </>
                         )}
-                      </button>
-                    </form>
+                      </motion.button>
+                    </motion.form>
                   )}
 
                   {/* TAB 2: 12-WEEK SCHEME OF LEARNING */}
                   {activeTab === 'scheme' && (
-                    <form
+                    <motion.form
+                      key="scheme-form"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.22 }}
                       onSubmit={(e) => {
                         e.preventDefault();
                         const strandList = NACCA_STRAND_PRESETS[schemeForm.subject] || [];
@@ -1219,7 +1289,7 @@ export default function App() {
                         <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
                           1 · Level &amp; Class
                         </label>
-                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-[#EFECE4] p-1">
+                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl bg-[#ECE8DE] p-1">
                           {EDUCATION_LEVELS.map((lvl) => {
                             const active = schemeForm.levelKey === lvl.key;
                             const short =
@@ -1235,13 +1305,18 @@ export default function App() {
                                 key={lvl.key}
                                 type="button"
                                 onClick={() => handleLevelChange(setSchemeForm, lvl.key)}
-                                className={`rounded-md py-2 text-xs font-bold transition ${
-                                  active
-                                    ? 'bg-[#FDFCF9] text-[#132620] shadow-xs'
-                                    : 'text-[#5A6560] hover:text-[#132620]'
+                                className={`relative rounded-lg py-2 text-xs font-bold transition-colors ${
+                                  active ? 'text-[#132620]' : 'text-[#5A6560] hover:text-[#132620]'
                                 }`}
                               >
-                                {short}
+                                {active && (
+                                  <motion.span
+                                    layoutId="schemeLevelPill"
+                                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                    className="absolute inset-0 rounded-lg bg-[#FDFCF9] shadow-xs"
+                                  />
+                                )}
+                                <span className="relative z-10">{short}</span>
                               </button>
                             );
                           })}
@@ -1377,10 +1452,12 @@ export default function App() {
                         </div>
                       </div>
 
-                      <button
+                      <motion.button
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.98 }}
                         type="submit"
                         disabled={isGenerating}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1D3B32] disabled:opacity-60"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-sm transition hover:bg-[#1D3B32] disabled:opacity-60"
                       >
                         {isGenerating ? (
                           <>
@@ -1393,13 +1470,17 @@ export default function App() {
                             <ArrowRight className="h-4 w-4 text-[#E5B869]" />
                           </>
                         )}
-                      </button>
-                    </form>
+                      </motion.button>
+                    </motion.form>
                   )}
 
                   {/* TAB 3: EXAM PAPER & MARKING SCHEME */}
                   {activeTab === 'exam' && (
-                    <form
+                    <motion.form
+                      key="exam-form"
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ duration: 0.22 }}
                       onSubmit={(e) => {
                         e.preventDefault();
                         runGeneration('exam', examForm);
@@ -1410,7 +1491,7 @@ export default function App() {
                         <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
                           1 · Level &amp; Class
                         </label>
-                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-[#EFECE4] p-1">
+                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl bg-[#ECE8DE] p-1">
                           {EDUCATION_LEVELS.map((lvl) => {
                             const active = examForm.levelKey === lvl.key;
                             const short =
@@ -1426,13 +1507,18 @@ export default function App() {
                                 key={lvl.key}
                                 type="button"
                                 onClick={() => handleLevelChange(setExamForm, lvl.key)}
-                                className={`rounded-md py-2 text-xs font-bold transition ${
-                                  active
-                                    ? 'bg-[#FDFCF9] text-[#132620] shadow-xs'
-                                    : 'text-[#5A6560] hover:text-[#132620]'
+                                className={`relative rounded-lg py-2 text-xs font-bold transition-colors ${
+                                  active ? 'text-[#132620]' : 'text-[#5A6560] hover:text-[#132620]'
                                 }`}
                               >
-                                {short}
+                                {active && (
+                                  <motion.span
+                                    layoutId="examLevelPill"
+                                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                    className="absolute inset-0 rounded-lg bg-[#FDFCF9] shadow-xs"
+                                  />
+                                )}
+                                <span className="relative z-10">{short}</span>
                               </button>
                             );
                           })}
@@ -1578,10 +1664,12 @@ export default function App() {
                         </div>
                       </div>
 
-                      <button
+                      <motion.button
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.98 }}
                         type="submit"
                         disabled={isGenerating}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1D3B32] disabled:opacity-60"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-sm transition hover:bg-[#1D3B32] disabled:opacity-60"
                       >
                         {isGenerating ? (
                           <>
@@ -1594,8 +1682,8 @@ export default function App() {
                             <ArrowRight className="h-4 w-4 text-[#E5B869]" />
                           </>
                         )}
-                      </button>
-                    </form>
+                      </motion.button>
+                    </motion.form>
                   )}
 
                   {/* Mobile-only quick sample link (Desktop sees full Live Paper Blueprint on right) */}
@@ -1627,7 +1715,7 @@ export default function App() {
                       </button>
                     </div>
                   </div>
-                </div>
+                </motion.div>
 
                 {/* RIGHT DESK: Live Updating Physical A4 GES Blueprint (Desktop & Tablet) */}
                 <div className="hidden lg:block">
@@ -1678,28 +1766,36 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Mobile Native Bottom Navigation Dock (Hidden when viewing finished sheet) */}
+      {/* Mobile Native Bottom Navigation Dock with Sliding Brass Pill */}
       {!activeDoc && (
         <nav
           aria-label="Mobile navigation"
-          className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[#D9D3C5] bg-[#FDFCF9]/95 px-2 py-2 backdrop-blur lg:hidden"
+          className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[#D9D3C5] bg-[#FDFCF9]/95 px-2 py-2 backdrop-blur-md lg:hidden"
         >
           <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
-                <button
+                <motion.button
                   key={item.id}
+                  whileTap={{ scale: 0.94 }}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition ${
-                    active ? 'bg-[#132620] text-[#FDFCF9]' : 'text-[#5A6560]'
+                  className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition-colors ${
+                    active ? 'text-[#FDFCF9]' : 'text-[#5A6560]'
                   }`}
                 >
-                  <Icon className={`h-4 w-4 ${active ? 'text-[#E5B869]' : ''}`} />
-                  <span>{item.short}</span>
-                </button>
+                  {active && (
+                    <motion.span
+                      layoutId="mobileNavPill"
+                      transition={{ type: 'spring', stiffness: 400, damping: 32 }}
+                      className="absolute inset-0 rounded-xl bg-[#132620]"
+                    />
+                  )}
+                  <Icon className={`relative z-10 h-4 w-4 ${active ? 'text-[#E5B869]' : ''}`} />
+                  <span className="relative z-10">{item.short}</span>
+                </motion.button>
               );
             })}
           </div>

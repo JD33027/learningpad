@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { X, Save } from 'lucide-react';
 import { EDUCATION_LEVELS } from '../data/ghanaCurriculum';
 
@@ -8,8 +9,6 @@ export default function TeacherProfileModal({ isOpen, onClose, profile, onSave }
   useEffect(() => {
     setForm(profile);
   }, [profile, isOpen]);
-
-  if (!isOpen) return null;
 
   const selectedLevel =
     EDUCATION_LEVELS.find((l) => l.key === form.defaultLevel) || EDUCATION_LEVELS[2];
@@ -21,8 +20,24 @@ export default function TeacherProfileModal({ isOpen, onClose, profile, onSave }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#132620]/65 p-3 backdrop-blur-xs">
-      <div className="relative w-full max-w-lg rounded-2xl border border-[#D9D3C5] bg-[#FDFCF9] p-6 shadow-2xl">
+    <AnimatePresence>
+      {isOpen && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.18 }}
+          onClick={onClose}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-[#132620]/60 p-3 backdrop-blur-sm"
+        >
+          <motion.div
+            initial={{ opacity: 0, scale: 0.96, y: 14 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.97, y: 10 }}
+            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            onClick={(e) => e.stopPropagation()}
+            className="relative w-full max-w-lg rounded-2xl border border-[#D9D3C5] bg-[#FDFCF9] p-6 shadow-2xl"
+          >
         <button
           type="button"
           onClick={onClose}
@@ -167,7 +182,9 @@ export default function TeacherProfileModal({ isOpen, onClose, profile, onSave }
             </button>
           </div>
         </form>
-      </div>
-    </div>
+          </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }

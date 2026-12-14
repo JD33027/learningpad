@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import {
   Printer,
   Share2,
@@ -41,6 +42,7 @@ export default function DocumentPreview({
   onDocumentChange,
 }) {
   const [downloading, setDownloading] = useState(false);
+  const [downloadedRecently, setDownloadedRecently] = useState(false);
   const [showMarkingScheme, setShowMarkingScheme] = useState(true);
   const [notice, setNotice] = useState('');
 
@@ -101,6 +103,8 @@ export default function DocumentPreview({
     setDownloading(true);
     try {
       await downloadDocumentAsDocx(documentData, isFreeUser);
+      setDownloadedRecently(true);
+      setTimeout(() => setDownloadedRecently(false), 2600);
       flashNotice('Word file (.docx) downloaded — open in Microsoft Word or WPS Office to print.');
     } finally {
       setDownloading(false);
@@ -120,9 +124,14 @@ export default function DocumentPreview({
   };
 
   return (
-    <div className="lp-sheet-reveal space-y-4 pb-24 lg:pb-8">
+    <motion.div
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ type: 'spring', stiffness: 260, damping: 26 }}
+      className="space-y-4 pb-24 lg:pb-8"
+    >
       {/* Top Action Bar (Clean Stationery Controls) */}
-      <div className="no-print rounded-xl border border-[#D9D3C5] bg-[#FDFCF9] p-3 shadow-xs">
+      <div className="no-print lp-panel rounded-2xl p-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
             <button
@@ -171,15 +180,27 @@ export default function DocumentPreview({
               <span>Print / PDF</span>
             </button>
 
-            <button
+            <motion.button
               type="button"
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
               onClick={handleDownloadWord}
               disabled={downloading}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-[#132620] px-4 py-2 text-xs font-bold text-[#FDFCF9] transition hover:bg-[#1D3B32] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#132620] px-4 py-2 text-xs font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1D3B32] disabled:opacity-60"
             >
-              <Download className="h-3.5 w-3.5 text-[#E5B869]" />
-              <span>{downloading ? 'Preparing...' : 'Download Word (.docx)'}</span>
-            </button>
+              {downloadedRecently ? (
+                <CheckCircle2 className="h-3.5 w-3.5 text-[#5FD1A8]" />
+              ) : (
+                <Download className="h-3.5 w-3.5 text-[#E5B869]" />
+              )}
+              <span>
+                {downloading
+                  ? 'Preparing...'
+                  : downloadedRecently
+                    ? 'Downloaded (.docx)'
+                    : 'Download Word (.docx)'}
+              </span>
+            </motion.button>
           </div>
         </div>
 
@@ -221,12 +242,21 @@ export default function DocumentPreview({
           )}
         </div>
 
-        {notice && (
-          <div className="mt-2.5 flex items-center gap-2 rounded-lg bg-[#EEF5F2] px-3 py-2 text-xs font-medium text-[#132620]">
-            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1C5D4A]" />
-            <span>{notice}</span>
-          </div>
-        )}
+        <AnimatePresence>
+          {notice && (
+            <motion.div
+              initial={{ opacity: 0, height: 0, marginTop: 0 }}
+              animate={{ opacity: 1, height: 'auto', marginTop: 10 }}
+              exit={{ opacity: 0, height: 0, marginTop: 0 }}
+              className="overflow-hidden"
+            >
+              <div className="flex items-center gap-2 rounded-xl bg-[#EEF5F2] px-3 py-2 text-xs font-medium text-[#132620]">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1C5D4A]" />
+                <span>{notice}</span>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
 
         {isFreeUser && (
           <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5D3AE] bg-[#FBF6EA] px-3 py-2 text-xs text-[#6B4710]">
@@ -245,7 +275,13 @@ export default function DocumentPreview({
       </div>
 
       {/* Physical Printed Paper Sheet */}
-      <div id="lp-print-sheet" className="lp-paper mx-auto rounded-xl p-4 sm:p-8">
+      <motion.div
+        id="lp-print-sheet"
+        initial={{ opacity: 0, y: 12, scale: 0.992 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ type: 'spring', stiffness: 220, damping: 26, delay: 0.05 }}
+        className="lp-paper mx-auto rounded-2xl p-4 sm:p-8"
+      >
         {docType === 'lesson_plan' && (
           <LessonPlanSheet
             doc={documentData}
@@ -273,31 +309,48 @@ export default function DocumentPreview({
             onTheoryChange={updateTheory}
           />
         )}
-      </div>
+      </motion.div>
 
       {/* Thumb-Friendly Sticky Export Dock on Mobile */}
-      <div className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[#D9D3C5] bg-[#FDFCF9]/95 px-3 py-2.5 backdrop-blur lg:hidden">
+      <motion.div
+        initial={{ y: 40, opacity: 0 }}
+        animate={{ y: 0, opacity: 1 }}
+        transition={{ type: 'spring', stiffness: 300, damping: 28 }}
+        className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[#D9D3C5] bg-[#FDFCF9]/95 px-3 py-2.5 backdrop-blur-md lg:hidden"
+      >
         <div className="mx-auto flex max-w-lg items-center gap-2">
-          <button
+          <motion.button
+            whileTap={{ scale: 0.96 }}
             type="button"
             onClick={() => window.print()}
             className="flex items-center justify-center gap-1.5 rounded-xl border border-[#D9D3C5] bg-white px-3.5 py-3 text-xs font-bold text-[#132620]"
           >
             <Printer className="h-4 w-4" />
             <span>PDF</span>
-          </button>
-          <button
+          </motion.button>
+          <motion.button
+            whileTap={{ scale: 0.97 }}
             type="button"
             onClick={handleDownloadWord}
             disabled={downloading}
             className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#132620] px-4 py-3 text-sm font-bold text-[#FDFCF9] shadow-xs"
           >
-            <Download className="h-4 w-4 text-[#E5B869]" />
-            <span>{downloading ? 'Preparing Word...' : 'Download Word (.docx)'}</span>
-          </button>
+            {downloadedRecently ? (
+              <CheckCircle2 className="h-4 w-4 text-[#5FD1A8]" />
+            ) : (
+              <Download className="h-4 w-4 text-[#E5B869]" />
+            )}
+            <span>
+              {downloading
+                ? 'Preparing Word...'
+                : downloadedRecently
+                  ? 'Downloaded (.docx)'
+                  : 'Download Word (.docx)'}
+            </span>
+          </motion.button>
         </div>
-      </div>
-    </div>
+      </motion.div>
+    </motion.div>
   );
 }
 
