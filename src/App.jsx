@@ -569,9 +569,11 @@ export default function App() {
             onClick={() => setActiveDoc(null)}
             className="flex items-center gap-2.5 text-left"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#C48A2B]/60 bg-[#132620] font-serif text-base font-bold tracking-tight text-[#FDFCF9]">
-              LP
-            </span>
+            <img
+              src="/logo.png"
+              alt="LearningPad GH"
+              className="h-9 w-9 rounded-lg border border-[#C48A2B]/50 object-cover shadow-xs"
+            />
             <div className="leading-none">
               <span className="lp-serif block text-[22px] leading-none text-[#132620]">
                 LearningPad
