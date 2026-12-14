@@ -1,0 +1,1487 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  BookOpen,
+  CalendarRange,
+  ClipboardCheck,
+  FolderOpen,
+  School,
+  Download,
+  Trash2,
+  Eye,
+  CheckCircle2,
+  Loader2,
+  FileText,
+  ChevronDown,
+  ChevronUp,
+  ArrowRight,
+  CornerDownLeft,
+  SlidersHorizontal,
+  User,
+  Cloud,
+} from 'lucide-react';
+import {
+  EDUCATION_LEVELS,
+  SUBJECTS_BY_LEVEL,
+  NACCA_STRAND_PRESETS,
+  CORE_COMPETENCIES,
+} from './data/ghanaCurriculum';
+import {
+  generateDocument,
+  parseTeacherPrompt,
+  buildSampleDocument,
+} from './lib/generatorEngine';
+import { downloadDocumentAsDocx } from './lib/docxExporter';
+import { supabase, isSupabaseConfigured } from './lib/supabase';
+import {
+  loadTeacherCloudState,
+  saveTeacherProfileCloud,
+  syncTeacherCreditsCloud,
+  saveDocumentCloud,
+  updateDocumentCloud,
+  deleteDocumentCloud,
+  recordMoMoTransactionCloud,
+} from './lib/teacherSync';
+import DocumentPreview from './components/DocumentPreview';
+import LivePaperBlueprint from './components/LivePaperBlueprint';
+import PricingModal from './components/PricingModal';
+import TeacherProfileModal from './components/TeacherProfileModal';
+import AuthModal from './components/AuthModal';
+
+const STORAGE_KEYS = {
+  profile: 'learningpad_gh_profile_v1',
+  credits: 'learningpad_gh_credits_v1',
+  paid: 'learningpad_gh_paid_v1',
+  library: 'learningpad_gh_library_v1',
+};
+
+const DEFAULT_PROFILE = {
+  schoolName: 'Accra Model Municipal Basic & JHS',
+  teacherName: 'Class Teacher',
+  district: 'Accra Metro Education Directorate',
+  defaultLevel: 'jhs',
+  defaultClass: 'Basic 7 (JHS 1)',
+  classSize: '42',
+  email: '',
+};
+
+function nextFridayDate() {
+  const d = new Date();
+  const diff = (5 - d.getDay() + 7) % 7 || 7;
+  d.setDate(d.getDate() + diff);
+  return d.toISOString().slice(0, 10);
+}
+
+function loadJson(key, fallback) {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('lesson'); // 'lesson' | 'scheme' | 'exam' | 'library'
+  const [profile, setProfile] = useState(() => loadJson(STORAGE_KEYS.profile, DEFAULT_PROFILE));
+  const [credits, setCredits] = useState(() => {
+    const stored = loadJson(STORAGE_KEYS.credits, null);
+    return typeof stored === 'number' ? stored : 2;
+  });
+  const [hasPaid, setHasPaid] = useState(() => Boolean(loadJson(STORAGE_KEYS.paid, false)));
+  const [library, setLibrary] = useState(() => loadJson(STORAGE_KEYS.library, []));
+
+  const [pricingOpen, setPricingOpen] = useState(false);
+  const [profileOpen, setProfileOpen] = useState(false);
+  const [authOpen, setAuthOpen] = useState(false);
+  const [user, setUser] = useState(null);
+  const [syncingCloud, setSyncingCloud] = useState(false);
+
+  const [quickPrompt, setQuickPrompt] = useState('');
+  const [showLessonDetails, setShowLessonDetails] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [activeDoc, setActiveDoc] = useState(null);
+  const [toast, setToast] = useState('');
+
+  // Lesson Plan Form State
+  const [lessonForm, setLessonForm] = useState(() => ({
+    levelKey: profile.defaultLevel || 'jhs',
+    className: profile.defaultClass || 'Basic 7 (JHS 1)',
+    subject: 'Integrated Science',
+    strand: 'Diversity of Matter',
+    subStrand: 'Materials, Elements, Compounds & Mixtures',
+    codeSuffix: '1.1.1',
+    topic: 'Separation of Mixtures (Filtration, Distillation & Evaporation)',
+    term: 'Term 1',
+    weekNumber: 'Week 3',
+    weekEnding: nextFridayDate(),
+    daysPerWeek: 5,
+    duration: '60 mins',
+    competencies: [CORE_COMPETENCIES[0], CORE_COMPETENCIES[1], CORE_COMPETENCIES[3]],
+    tlrs: 'NaCCA Curriculum, Manila cards, sand, water, filter paper, funnel, beaker, chalkboard',
+  }));
+
+  // Scheme of Learning Form State
+  const [schemeForm, setSchemeForm] = useState(() => ({
+    levelKey: profile.defaultLevel || 'jhs',
+    className: profile.defaultClass || 'Basic 7 (JHS 1)',
+    subject: 'Mathematics',
+    term: 'Term 1',
+    academicYear: '2026 / 2027',
+    termStartDate: nextFridayDate(),
+    weeksCount: 12,
+  }));
+
+  // Exam Paper Form State
+  const [examForm, setExamForm] = useState(() => ({
+    levelKey: profile.defaultLevel || 'jhs',
+    className: profile.defaultClass || 'Basic 7 (JHS 1)',
+    subject: 'Integrated Science',
+    term: 'End of Term 1 Examination',
+    topics:
+      'Living and Non-Living Things, Separation of Mixtures, Crop Production, Simple Electric Circuits',
+    mcqCount: 10,
+    theoryCount: 4,
+    duration: '1 Hour 45 Minutes',
+  }));
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.profile, JSON.stringify(profile));
+  }, [profile]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.credits, JSON.stringify(credits));
+  }, [credits]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.paid, JSON.stringify(hasPaid));
+  }, [hasPaid]);
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.library, JSON.stringify(library));
+  }, [library]);
+
+  // Listen for Supabase Teacher Sign-In (Google OAuth or Email Magic Link) & Sync Cloud Desk
+  useEffect(() => {
+    if (!isSupabaseConfigured || !supabase) return;
+
+    let mounted = true;
+    const syncForUser = async (sessionUser) => {
+      if (!mounted) return;
+      setUser(sessionUser || null);
+      if (!sessionUser) return;
+
+      setSyncingCloud(true);
+      try {
+        const cloud = await loadTeacherCloudState(sessionUser, {
+          profile,
+          credits,
+          hasPaid,
+        });
+        if (mounted && cloud) {
+          setProfile(cloud.profile);
+          setCredits(cloud.credits);
+          setHasPaid(cloud.hasPaid);
+          if (cloud.library?.length) {
+            setLibrary((prev) => {
+              const cloudIds = new Set(cloud.library.map((d) => d.id));
+              const localOnly = prev.filter((d) => !d.cloudId && !cloudIds.has(d.id));
+              return [...cloud.library, ...localOnly].slice(0, 40);
+            });
+          }
+        }
+      } finally {
+        if (mounted) setSyncingCloud(false);
+      }
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      syncForUser(data?.session?.user || null);
+    });
+
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, session) => {
+      syncForUser(session?.user || null);
+    });
+
+    return () => {
+      mounted = false;
+      listener?.subscription?.unsubscribe();
+    };
+  }, []);
+
+  const showToast = (msg) => {
+    setToast(msg);
+    setTimeout(() => setToast(''), 3500);
+  };
+
+  const currentLessonLevel = useMemo(
+    () => EDUCATION_LEVELS.find((l) => l.key === lessonForm.levelKey) || EDUCATION_LEVELS[2],
+    [lessonForm.levelKey]
+  );
+
+  const currentSchemeLevel = useMemo(
+    () => EDUCATION_LEVELS.find((l) => l.key === schemeForm.levelKey) || EDUCATION_LEVELS[2],
+    [schemeForm.levelKey]
+  );
+
+  const currentExamLevel = useMemo(
+    () => EDUCATION_LEVELS.find((l) => l.key === examForm.levelKey) || EDUCATION_LEVELS[2],
+    [examForm.levelKey]
+  );
+
+  const lessonPresets = useMemo(
+    () => NACCA_STRAND_PRESETS[lessonForm.subject] || [],
+    [lessonForm.subject]
+  );
+
+  const handleLevelChange = (setter, newLevelKey) => {
+    const lvl = EDUCATION_LEVELS.find((l) => l.key === newLevelKey) || EDUCATION_LEVELS[2];
+    const subjects = SUBJECTS_BY_LEVEL[newLevelKey] || SUBJECTS_BY_LEVEL.jhs;
+    const firstSubject = subjects[0];
+    const firstPreset = (NACCA_STRAND_PRESETS[firstSubject] || [])[0];
+
+    setter((prev) => ({
+      ...prev,
+      levelKey: newLevelKey,
+      className: lvl.classes[0],
+      subject: firstSubject,
+      ...(firstPreset && prev.strand !== undefined
+        ? {
+            strand: firstPreset.strand,
+            subStrand: firstPreset.subStrand,
+            codeSuffix: firstPreset.codeSuffix,
+            topic: firstPreset.subStrand,
+          }
+        : {}),
+    }));
+  };
+
+  const handleLessonSubjectChange = (newSubject) => {
+    const firstPreset = (NACCA_STRAND_PRESETS[newSubject] || [])[0];
+    setLessonForm((prev) => ({
+      ...prev,
+      subject: newSubject,
+      ...(firstPreset
+        ? {
+            strand: firstPreset.strand,
+            subStrand: firstPreset.subStrand,
+            codeSuffix: firstPreset.codeSuffix,
+            topic: firstPreset.subStrand,
+          }
+        : {
+            strand: '',
+            subStrand: '',
+            codeSuffix: '1.1.1',
+            topic: '',
+          }),
+    }));
+  };
+
+  const applyPreset = (preset) => {
+    setLessonForm((prev) => ({
+      ...prev,
+      strand: preset.strand,
+      subStrand: preset.subStrand,
+      codeSuffix: preset.codeSuffix,
+      topic: preset.subStrand,
+    }));
+  };
+
+  const toggleCompetency = (comp) => {
+    setLessonForm((prev) => {
+      const exists = prev.competencies.includes(comp);
+      if (exists && prev.competencies.length <= 1) return prev;
+      return {
+        ...prev,
+        competencies: exists
+          ? prev.competencies.filter((c) => c !== comp)
+          : [...prev.competencies, comp],
+      };
+    });
+  };
+
+  const runGeneration = async (docType, payload) => {
+    if (credits <= 0) {
+      setPricingOpen(true);
+      showToast('Your free credits are used up. Top up from GHS 5 via MoMo to continue.');
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const generated = await generateDocument(docType, {
+        ...payload,
+        schoolName: profile.schoolName,
+        teacherName: profile.teacherName,
+        district: profile.district,
+        classSize: profile.classSize,
+      });
+
+      const docWithId = {
+        ...generated,
+        id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+      };
+
+      const nextCredits = Math.max(0, credits - 1);
+      setCredits(nextCredits);
+
+      if (user) {
+        const cloudId = await saveDocumentCloud(user, docWithId);
+        if (cloudId) {
+          docWithId.id = cloudId;
+          docWithId.cloudId = cloudId;
+        }
+        syncTeacherCreditsCloud(user, nextCredits, hasPaid);
+      }
+
+      setLibrary((prev) => [docWithId, ...prev].slice(0, 40));
+      setActiveDoc(docWithId);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } catch {
+      showToast('Could not draft the sheet right now. Please try again.');
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  // Hybrid Natural Prompt Bar submit
+  const handleQuickPromptSubmit = (e) => {
+    e.preventDefault();
+    const parsed = parseTeacherPrompt(quickPrompt);
+    if (!parsed) return;
+
+    if (parsed.docType === 'scheme') {
+      const nextScheme = {
+        ...schemeForm,
+        levelKey: parsed.levelKey,
+        className: parsed.className,
+        subject: parsed.subject,
+        term: parsed.term || schemeForm.term,
+      };
+      setSchemeForm(nextScheme);
+      setActiveTab('scheme');
+      runGeneration('scheme', {
+        ...nextScheme,
+        strandList: NACCA_STRAND_PRESETS[nextScheme.subject] || [],
+      });
+      return;
+    }
+
+    if (parsed.docType === 'exam') {
+      const nextExam = {
+        ...examForm,
+        levelKey: parsed.levelKey,
+        className: parsed.className,
+        subject: parsed.subject,
+        topics: parsed.topic || examForm.topics,
+      };
+      setExamForm(nextExam);
+      setActiveTab('exam');
+      runGeneration('exam', nextExam);
+      return;
+    }
+
+    const nextLesson = {
+      ...lessonForm,
+      levelKey: parsed.levelKey,
+      className: parsed.className,
+      subject: parsed.subject,
+      strand: parsed.strand || lessonForm.strand,
+      subStrand: parsed.subStrand || parsed.topic,
+      codeSuffix: parsed.codeSuffix || '1.1.1',
+      topic: parsed.topic,
+      weekNumber: parsed.weekNumber || lessonForm.weekNumber,
+      term: parsed.term || lessonForm.term,
+    };
+    setLessonForm(nextLesson);
+    setActiveTab('lesson');
+    runGeneration('lesson_plan', nextLesson);
+  };
+
+  const handleOpenSample = (sampleKey) => {
+    const sample = buildSampleDocument(sampleKey, profile);
+    setActiveDoc(sample);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleDocumentChange = (updatedDoc) => {
+    setActiveDoc(updatedDoc);
+    if (!updatedDoc.isSample) {
+      setLibrary((prev) =>
+        prev.map((item) => (item.id === updatedDoc.id ? updatedDoc : item))
+      );
+      if (user && updatedDoc.cloudId) {
+        updateDocumentCloud(user, updatedDoc);
+      }
+    }
+  };
+
+  const handlePaymentSuccess = ({ plan, reference, email }) => {
+    const nextCredits = credits + plan.credits;
+    setCredits(nextCredits);
+    setHasPaid(true);
+    if (email && !profile.email) {
+      setProfile((p) => ({ ...p, email }));
+    }
+    if (user) {
+      syncTeacherCreditsCloud(user, nextCredits, true);
+      recordMoMoTransactionCloud(user, { plan, reference });
+    }
+    showToast(`Added ${plan.credits} credits (${plan.name}). Footer watermark removed.`);
+  };
+
+  const handleDeleteFromLibrary = (id) => {
+    const target = library.find((item) => item.id === id);
+    setLibrary((prev) => prev.filter((item) => item.id !== id));
+    if (activeDoc?.id === id) setActiveDoc(null);
+    if (user && target?.cloudId) {
+      deleteDocumentCloud(user, target.cloudId);
+    }
+  };
+
+  const navItems = [
+    { id: 'lesson', label: 'Lesson Plan', short: 'Lesson', icon: BookOpen },
+    { id: 'scheme', label: '12-Wk Scheme', short: 'Scheme', icon: CalendarRange },
+    { id: 'exam', label: 'Exams & SBA', short: 'Exams', icon: ClipboardCheck },
+    { id: 'library', label: `Library (${library.length})`, short: 'Library', icon: FolderOpen },
+  ];
+
+  return (
+    <div className="lp-desk-surface min-h-screen text-[#132620]">
+      {/* Quiet Editorial Masthead */}
+      <header className="no-print sticky top-0 z-40 border-b border-[#DDD7C9] bg-[#FDFCF9]/95 backdrop-blur">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+          {/* Bespoke Institutional Wordmark */}
+          <button
+            type="button"
+            onClick={() => setActiveDoc(null)}
+            className="flex items-center gap-2.5 text-left"
+          >
+            <span className="flex h-9 w-9 items-center justify-center rounded-lg border border-[#C48A2B]/60 bg-[#132620] font-serif text-base font-bold tracking-tight text-[#FDFCF9]">
+              LP
+            </span>
+            <div className="leading-none">
+              <span className="lp-serif block text-[22px] leading-none text-[#132620]">
+                LearningPad
+              </span>
+              <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.16em] text-[#5A6560]">
+                Ghana GES · NaCCA
+              </span>
+            </div>
+          </button>
+
+          {/* Desktop Center Navigation (Quiet Underline Style) */}
+          <nav className="hidden items-center gap-1 lg:flex" aria-label="Primary tools">
+            {navItems.map((item) => {
+              const active = !activeDoc && activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveDoc(null);
+                    setActiveTab(item.id);
+                  }}
+                  className={`rounded-lg px-3.5 py-2 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-[#132620] text-[#FDFCF9]'
+                      : 'text-[#4F5B56] hover:bg-[#EFECE4] hover:text-[#132620]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Right Desk Actions */}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setProfileOpen(true)}
+              className="hidden items-center gap-1.5 rounded-lg border border-[#D9D3C5] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#132620] transition hover:bg-[#F4F0E4] sm:inline-flex sm:px-3"
+              title="Set your School & Teacher Name"
+            >
+              <School className="h-3.5 w-3.5 text-[#1C5D4A]" />
+              <span className="max-w-[130px] truncate">{profile.schoolName}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setAuthOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D3C5] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#132620] transition hover:bg-[#F4F0E4] sm:px-3"
+              title={user ? `Signed in as ${user.email}` : 'Sign in to sync your notes'}
+            >
+              {user ? (
+                <>
+                  <span className="h-2 w-2 rounded-full bg-[#1C5D4A]" />
+                  <span className="max-w-[90px] truncate">
+                    {(profile.teacherName || user.email || 'Teacher').split(' ')[0]}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <User className="h-3.5 w-3.5 text-[#5A6560]" />
+                  <span>Sign In</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setPricingOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#132620] px-3 py-1.5 text-xs font-bold text-[#FDFCF9] transition hover:bg-[#1E3B32]"
+            >
+              <span className="h-2 w-2 rounded-full bg-[#E5B869]" />
+              <span>
+                {credits} {credits === 1 ? 'Credit' : 'Credits'}
+              </span>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      {/* Main Studio Desk */}
+      <main className="mx-auto max-w-6xl px-4 py-5 pb-28 sm:px-6 sm:py-7 lg:pb-12">
+        {toast && (
+          <div className="no-print mb-4 flex items-center gap-2 rounded-lg border border-[#1C5D4A]/30 bg-[#EEF5F2] px-4 py-2.5 text-xs font-semibold text-[#132620] sm:text-sm">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1C5D4A]" />
+            <span>{toast}</span>
+          </div>
+        )}
+
+        {activeDoc ? (
+          <DocumentPreview
+            documentData={activeDoc}
+            isFreeUser={!hasPaid}
+            onBack={() => setActiveDoc(null)}
+            onUpgradeClick={() => setPricingOpen(true)}
+            onDocumentChange={handleDocumentChange}
+          />
+        ) : (
+          <div className="space-y-6">
+            {/* Calm Editorial Greeting + Natural Quick-Draft Bar */}
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-end justify-between gap-2">
+                <div>
+                  <h1 className="lp-serif text-3xl leading-tight tracking-tight text-[#132620] sm:text-4xl">
+                    Prepare your week&apos;s notes, cleanly.
+                  </h1>
+                  <p className="mt-0.5 text-xs text-[#5A6560] sm:text-sm">
+                    Type what you&apos;re teaching below — or pick your class and strand in 3 taps. Exports straight to editable Microsoft Word (`.docx`).
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPricingOpen(true)}
+                  className="hidden text-xs font-semibold text-[#1C5D4A] underline decoration-[#1C5D4A]/40 underline-offset-4 hover:text-[#132620] sm:inline-block"
+                >
+                  MoMo packs from GHS 5
+                </button>
+              </div>
+
+              <form
+                onSubmit={handleQuickPromptSubmit}
+                className="flex items-center gap-2 rounded-xl border border-[#CFC9B9] bg-[#FDFCF9] p-1.5 shadow-xs transition focus-within:border-[#132620]"
+              >
+                <input
+                  type="text"
+                  value={quickPrompt}
+                  onChange={(e) => setQuickPrompt(e.target.value)}
+                  placeholder='Try: "B7 Science Week 4 Separation of Mixtures" or "SHS 1 Core Math Trigonometry"'
+                  className="w-full bg-transparent px-3 py-2 text-xs text-[#132620] placeholder:text-[#868F8A] focus:outline-none sm:text-sm"
+                />
+                <button
+                  type="submit"
+                  disabled={!quickPrompt.trim() || isGenerating}
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#132620] px-3.5 py-2 text-xs font-bold text-[#FDFCF9] transition hover:bg-[#1D3B32] disabled:opacity-40"
+                >
+                  <span>Quick Draft</span>
+                  <CornerDownLeft className="h-3.5 w-3.5 text-[#E5B869]" />
+                </button>
+              </form>
+            </section>
+
+            {/* LIBRARY VIEW (Full width when Library tab selected) */}
+            {activeTab === 'library' ? (
+              <section className="lp-paper rounded-xl p-5 sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E0D5] pb-4">
+                  <div>
+                    <h2 className="lp-serif text-2xl text-[#132620]">Saved Documents</h2>
+                    <p className="text-xs text-[#5A6560]">
+                      Re-open, edit directly on the paper, or download Word (.docx) anytime at zero extra credit.
+                    </p>
+                  </div>
+                  {user ? (
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-[#EEF5F2] px-2.5 py-1 text-[11px] font-semibold text-[#1C5D4A]">
+                      <Cloud className="h-3.5 w-3.5" />
+                      <span>{syncingCloud ? 'Syncing cloud...' : 'Synced to your account'}</span>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setAuthOpen(true)}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4CEC0] bg-[#FAF8F3] px-3 py-1.5 text-xs font-semibold text-[#132620] hover:border-[#132620]"
+                    >
+                      <Cloud className="h-3.5 w-3.5 text-[#1C5D4A]" />
+                      <span>Sign in to sync across devices</span>
+                    </button>
+                  )}
+                </div>
+
+                {library.length === 0 ? (
+                  <div className="py-12 text-center">
+                    <FileText className="mx-auto h-9 w-9 text-[#A7A192]" />
+                    <p className="lp-serif mt-3 text-xl text-[#132620]">Your desk drawer is empty</p>
+                    <p className="mt-1 text-xs text-[#5A6560]">
+                      Every Lesson Plan, Scheme, and Exam you draft is stored safely here.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('lesson')}
+                      className="mt-4 rounded-lg bg-[#132620] px-4 py-2 text-xs font-bold text-white hover:bg-[#1D3B32]"
+                    >
+                      Draft Your First Sheet
+                    </button>
+                  </div>
+                ) : (
+                  <div className="mt-4 divide-y divide-[#EAE5DA]">
+                    {library.map((doc) => {
+                      const typeLabel =
+                        doc.docType === 'scheme'
+                          ? 'Scheme of Learning'
+                          : doc.docType === 'exam'
+                            ? 'Exam + Marking Scheme'
+                            : doc.formatType === 'shs'
+                              ? 'SHS Learning Planner'
+                              : 'GES Lesson Plan';
+
+                      const title =
+                        doc.docType === 'scheme'
+                          ? `${doc.meta.subject} — ${doc.meta.term} Scheme`
+                          : doc.docType === 'exam'
+                            ? `${doc.meta.subject} — ${doc.meta.term}`
+                            : `${doc.meta.subject} (${doc.meta.weekNumber}): ${doc.meta.topic}`;
+
+                      return (
+                        <div
+                          key={doc.id}
+                          className="flex flex-col justify-between gap-3 py-3.5 sm:flex-row sm:items-center"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 text-[11px] font-semibold">
+                              <span className="text-[#1C5D4A] uppercase tracking-wider">
+                                {typeLabel}
+                              </span>
+                              <span className="text-[#B5AEA0]">·</span>
+                              <span className="text-[#5A6560]">{doc.meta.className}</span>
+                            </div>
+                            <p className="mt-0.5 truncate text-sm font-bold text-[#132620]">
+                              {title}
+                            </p>
+                            <p className="text-xs text-[#6B7570]">
+                              {doc.meta.schoolName} ·{' '}
+                              {new Date(doc.createdAt).toLocaleDateString('en-GB', {
+                                day: 'numeric',
+                                month: 'short',
+                                year: 'numeric',
+                              })}
+                            </p>
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setActiveDoc(doc)}
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D3C5] bg-white px-3 py-1.5 text-xs font-semibold text-[#132620] hover:bg-[#F4F0E4]"
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              <span>Open &amp; Edit</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => downloadDocumentAsDocx(doc, !hasPaid)}
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#132620] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1D3B32]"
+                            >
+                              <Download className="h-3.5 w-3.5 text-[#E5B869]" />
+                              <span>Word</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteFromLibrary(doc.id)}
+                              aria-label="Delete document"
+                              className="rounded-lg border border-[#E5E0D5] p-1.5 text-[#7A847F] hover:border-red-300 hover:text-red-700"
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </section>
+            ) : (
+              /* SPLIT DESK: Left 3-Tap Rail + Right Live Paper Blueprint */
+              <div className="grid items-start gap-6 lg:grid-cols-[410px_1fr]">
+                {/* LEFT RAIL: Clean 3-Step Stationery Panel */}
+                <div className="rounded-xl border border-[#D9D3C5] bg-[#FDFCF9] p-4 shadow-xs sm:p-5">
+                  {/* TAB 1: LESSON PLANNER (3-Tap Focused Flow) */}
+                  {activeTab === 'lesson' && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        runGeneration('lesson_plan', lessonForm);
+                      }}
+                      className="space-y-4"
+                    >
+                      {/* Step 1: Level & Class */}
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                            1 · Level &amp; Class
+                          </label>
+                          <span className="font-mono-code text-[11px] font-semibold text-[#1C5D4A]">
+                            {currentLessonLevel.key === 'shs' ? 'SHS Planner' : 'GES 3-Phase'}
+                          </span>
+                        </div>
+
+                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-[#EFECE4] p-1">
+                          {EDUCATION_LEVELS.map((lvl) => {
+                            const active = lessonForm.levelKey === lvl.key;
+                            const short =
+                              lvl.key === 'kg'
+                                ? 'KG'
+                                : lvl.key === 'primary'
+                                  ? 'Primary'
+                                  : lvl.key === 'jhs'
+                                    ? 'JHS'
+                                    : 'SHS';
+                            return (
+                              <button
+                                key={lvl.key}
+                                type="button"
+                                onClick={() => handleLevelChange(setLessonForm, lvl.key)}
+                                className={`rounded-md py-2 text-xs font-bold transition ${
+                                  active
+                                    ? 'bg-[#FDFCF9] text-[#132620] shadow-xs'
+                                    : 'text-[#5A6560] hover:text-[#132620]'
+                                }`}
+                              >
+                                {short}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <select
+                          value={lessonForm.className}
+                          onChange={(e) =>
+                            setLessonForm({ ...lessonForm, className: e.target.value })
+                          }
+                          className="mt-2 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm font-medium text-[#132620] focus:border-[#132620] focus:outline-none"
+                        >
+                          {currentLessonLevel.classes.map((cls) => (
+                            <option key={cls} value={cls}>
+                              {cls}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      {/* Step 2: Subject & Quick NaCCA Strands */}
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                          2 · Subject &amp; NaCCA Strand
+                        </label>
+                        <select
+                          value={lessonForm.subject}
+                          onChange={(e) => handleLessonSubjectChange(e.target.value)}
+                          className="mt-1.5 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm font-medium text-[#132620] focus:border-[#132620] focus:outline-none"
+                        >
+                          {(SUBJECTS_BY_LEVEL[lessonForm.levelKey] || []).map((subj) => (
+                            <option key={subj} value={subj}>
+                              {subj}
+                            </option>
+                          ))}
+                        </select>
+
+                        {lessonPresets.length > 0 && (
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            {lessonPresets.map((preset, idx) => {
+                              const selected = lessonForm.subStrand === preset.subStrand;
+                              return (
+                                <button
+                                  key={idx}
+                                  type="button"
+                                  onClick={() => applyPreset(preset)}
+                                  className={`rounded-md border px-2.5 py-1 text-left text-[11px] font-semibold transition ${
+                                    selected
+                                      ? 'border-[#132620] bg-[#132620] text-[#FDFCF9]'
+                                      : 'border-[#D9D3C5] bg-[#FAF8F3] text-[#2F3E38] hover:border-[#132620]'
+                                  }`}
+                                >
+                                  {preset.strand}: {preset.subStrand.split('(')[0].trim()}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Step 3: Specific Topic */}
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                          3 · Lesson Topic for the Week
+                        </label>
+                        <input
+                          type="text"
+                          required
+                          value={lessonForm.topic}
+                          onChange={(e) =>
+                            setLessonForm({ ...lessonForm, topic: e.target.value })
+                          }
+                          placeholder="e.g. Separation of Mixtures"
+                          className="mt-1.5 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm text-[#132620] focus:border-[#132620] focus:outline-none"
+                        />
+                      </div>
+
+                      {/* Collapsible Schedule & Details Accordion */}
+                      <div className="rounded-lg border border-[#E5E0D5] bg-[#FAF8F3]">
+                        <button
+                          type="button"
+                          onClick={() => setShowLessonDetails((prev) => !prev)}
+                          className="flex w-full items-center justify-between px-3 py-2.5 text-left text-xs font-semibold text-[#2F3E38]"
+                        >
+                          <span className="inline-flex items-center gap-1.5">
+                            <SlidersHorizontal className="h-3.5 w-3.5 text-[#A66E1E]" />
+                            <span>
+                              {lessonForm.term} · {lessonForm.weekNumber} · {lessonForm.daysPerWeek} Days
+                            </span>
+                          </span>
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[#5A6560]">
+                            <span>{showLessonDetails ? 'Hide' : 'Customize'}</span>
+                            {showLessonDetails ? (
+                              <ChevronUp className="h-3.5 w-3.5" />
+                            ) : (
+                              <ChevronDown className="h-3.5 w-3.5" />
+                            )}
+                          </span>
+                        </button>
+
+                        {showLessonDetails && (
+                          <div className="space-y-3 border-t border-[#E5E0D5] p-3 text-xs">
+                            <div className="grid grid-cols-2 gap-2.5">
+                              <div>
+                                <label className="block font-semibold text-[#5A6560]">Strand</label>
+                                <input
+                                  type="text"
+                                  value={lessonForm.strand}
+                                  onChange={(e) =>
+                                    setLessonForm({ ...lessonForm, strand: e.target.value })
+                                  }
+                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2.5 py-1.5"
+                                />
+                              </div>
+                              <div>
+                                <label className="block font-semibold text-[#5A6560]">Sub-Strand</label>
+                                <input
+                                  type="text"
+                                  value={lessonForm.subStrand}
+                                  onChange={(e) =>
+                                    setLessonForm({ ...lessonForm, subStrand: e.target.value })
+                                  }
+                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2.5 py-1.5"
+                                />
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-3 gap-2">
+                              <div>
+                                <label className="block font-semibold text-[#5A6560]">Term</label>
+                                <select
+                                  value={lessonForm.term}
+                                  onChange={(e) =>
+                                    setLessonForm({ ...lessonForm, term: e.target.value })
+                                  }
+                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2 py-1.5"
+                                >
+                                  <option>Term 1</option>
+                                  <option>Term 2</option>
+                                  <option>Term 3</option>
+                                  <option>Semester 1</option>
+                                  <option>Semester 2</option>
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block font-semibold text-[#5A6560]">Week</label>
+                                <select
+                                  value={lessonForm.weekNumber}
+                                  onChange={(e) =>
+                                    setLessonForm({ ...lessonForm, weekNumber: e.target.value })
+                                  }
+                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2 py-1.5"
+                                >
+                                  {Array.from({ length: 14 }, (_, i) => `Week ${i + 1}`).map((w) => (
+                                    <option key={w}>{w}</option>
+                                  ))}
+                                </select>
+                              </div>
+                              <div>
+                                <label className="block font-semibold text-[#5A6560]">Days</label>
+                                <select
+                                  value={lessonForm.daysPerWeek}
+                                  onChange={(e) =>
+                                    setLessonForm({
+                                      ...lessonForm,
+                                      daysPerWeek: Number(e.target.value),
+                                    })
+                                  }
+                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2 py-1.5"
+                                >
+                                  <option value={5}>5 Days</option>
+                                  <option value={4}>4 Days</option>
+                                  <option value={3}>3 Days</option>
+                                  <option value={2}>2 Days</option>
+                                  <option value={1}>1 Day</option>
+                                </select>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 gap-2">
+                              <div>
+                                <label className="block font-semibold text-[#5A6560]">Week Ending</label>
+                                <input
+                                  type="date"
+                                  value={lessonForm.weekEnding}
+                                  onChange={(e) =>
+                                    setLessonForm({ ...lessonForm, weekEnding: e.target.value })
+                                  }
+                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2 py-1.5"
+                                />
+                              </div>
+                              <div>
+                                <label className="block font-semibold text-[#5A6560]">Duration</label>
+                                <input
+                                  type="text"
+                                  value={lessonForm.duration}
+                                  onChange={(e) =>
+                                    setLessonForm({ ...lessonForm, duration: e.target.value })
+                                  }
+                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2.5 py-1.5"
+                                />
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block font-semibold text-[#5A6560]">
+                                Core Competencies
+                              </label>
+                              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                {CORE_COMPETENCIES.map((comp) => {
+                                  const active = lessonForm.competencies.includes(comp);
+                                  const code = comp.match(/\(([^)]+)\)/)?.[1] || comp;
+                                  return (
+                                    <button
+                                      key={comp}
+                                      type="button"
+                                      onClick={() => toggleCompetency(comp)}
+                                      title={comp}
+                                      className={`rounded border px-2 py-0.5 text-[11px] font-bold ${
+                                        active
+                                          ? 'border-[#1C5D4A] bg-[#EEF5F2] text-[#132620]'
+                                          : 'border-[#D9D3C5] bg-white text-[#6B7570]'
+                                      }`}
+                                    >
+                                      {code}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="block font-semibold text-[#5A6560]">TLRs</label>
+                              <input
+                                type="text"
+                                value={lessonForm.tlrs}
+                                onChange={(e) =>
+                                  setLessonForm({ ...lessonForm, tlrs: e.target.value })
+                                }
+                                className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2.5 py-1.5"
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isGenerating}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1D3B32] disabled:opacity-60"
+                      >
+                        {isGenerating ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin text-[#E5B869]" />
+                            <span>Drafting Official Sheet...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Draft Official Lesson Plan</span>
+                            <ArrowRight className="h-4 w-4 text-[#E5B869]" />
+                          </>
+                        )}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* TAB 2: 12-WEEK SCHEME OF LEARNING */}
+                  {activeTab === 'scheme' && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const strandList = NACCA_STRAND_PRESETS[schemeForm.subject] || [];
+                        runGeneration('scheme', { ...schemeForm, strandList });
+                      }}
+                      className="space-y-4"
+                    >
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                          1 · Level &amp; Class
+                        </label>
+                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-[#EFECE4] p-1">
+                          {EDUCATION_LEVELS.map((lvl) => {
+                            const active = schemeForm.levelKey === lvl.key;
+                            const short =
+                              lvl.key === 'kg'
+                                ? 'KG'
+                                : lvl.key === 'primary'
+                                  ? 'Primary'
+                                  : lvl.key === 'jhs'
+                                    ? 'JHS'
+                                    : 'SHS';
+                            return (
+                              <button
+                                key={lvl.key}
+                                type="button"
+                                onClick={() => handleLevelChange(setSchemeForm, lvl.key)}
+                                className={`rounded-md py-2 text-xs font-bold transition ${
+                                  active
+                                    ? 'bg-[#FDFCF9] text-[#132620] shadow-xs'
+                                    : 'text-[#5A6560] hover:text-[#132620]'
+                                }`}
+                              >
+                                {short}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <select
+                          value={schemeForm.className}
+                          onChange={(e) =>
+                            setSchemeForm({ ...schemeForm, className: e.target.value })
+                          }
+                          className="mt-2 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm font-medium"
+                        >
+                          {currentSchemeLevel.classes.map((cls) => (
+                            <option key={cls} value={cls}>
+                              {cls}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                          2 · Subject
+                        </label>
+                        <select
+                          value={schemeForm.subject}
+                          onChange={(e) =>
+                            setSchemeForm({ ...schemeForm, subject: e.target.value })
+                          }
+                          className="mt-1.5 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm font-medium"
+                        >
+                          {(SUBJECTS_BY_LEVEL[schemeForm.levelKey] || []).map((subj) => (
+                            <option key={subj} value={subj}>
+                              {subj}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-xs font-semibold text-[#5A6560]">Term</label>
+                          <select
+                            value={schemeForm.term}
+                            onChange={(e) =>
+                              setSchemeForm({ ...schemeForm, term: e.target.value })
+                            }
+                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2 text-sm"
+                          >
+                            <option>Term 1</option>
+                            <option>Term 2</option>
+                            <option>Term 3</option>
+                            <option>Semester 1</option>
+                            <option>Semester 2</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[#5A6560]">Weeks</label>
+                          <select
+                            value={schemeForm.weeksCount}
+                            onChange={(e) =>
+                              setSchemeForm({
+                                ...schemeForm,
+                                weeksCount: Number(e.target.value),
+                              })
+                            }
+                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2 text-sm"
+                          >
+                            {[10, 11, 12, 13, 14].map((w) => (
+                              <option key={w} value={w}>
+                                {w} Weeks
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-xs font-semibold text-[#5A6560]">
+                            Academic Year
+                          </label>
+                          <input
+                            type="text"
+                            value={schemeForm.academicYear}
+                            onChange={(e) =>
+                              setSchemeForm({ ...schemeForm, academicYear: e.target.value })
+                            }
+                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2 text-sm"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-[#5A6560]">
+                            Week 1 Ending
+                          </label>
+                          <input
+                            type="date"
+                            value={schemeForm.termStartDate}
+                            onChange={(e) =>
+                              setSchemeForm({ ...schemeForm, termStartDate: e.target.value })
+                            }
+                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-2.5 py-2 text-sm"
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isGenerating}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1D3B32] disabled:opacity-60"
+                      >
+                        {isGenerating ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin text-[#E5B869]" />
+                            <span>Building Term Scheme...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Draft {schemeForm.weeksCount}-Week Scheme</span>
+                            <ArrowRight className="h-4 w-4 text-[#E5B869]" />
+                          </>
+                        )}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* TAB 3: EXAM PAPER & MARKING SCHEME */}
+                  {activeTab === 'exam' && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        runGeneration('exam', examForm);
+                      }}
+                      className="space-y-4"
+                    >
+                      <div>
+                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                          1 · Level &amp; Class
+                        </label>
+                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-lg bg-[#EFECE4] p-1">
+                          {EDUCATION_LEVELS.map((lvl) => {
+                            const active = examForm.levelKey === lvl.key;
+                            const short =
+                              lvl.key === 'kg'
+                                ? 'KG'
+                                : lvl.key === 'primary'
+                                  ? 'Primary'
+                                  : lvl.key === 'jhs'
+                                    ? 'JHS'
+                                    : 'SHS';
+                            return (
+                              <button
+                                key={lvl.key}
+                                type="button"
+                                onClick={() => handleLevelChange(setExamForm, lvl.key)}
+                                className={`rounded-md py-2 text-xs font-bold transition ${
+                                  active
+                                    ? 'bg-[#FDFCF9] text-[#132620] shadow-xs'
+                                    : 'text-[#5A6560] hover:text-[#132620]'
+                                }`}
+                              >
+                                {short}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <div className="mt-2 grid grid-cols-2 gap-2">
+                          <select
+                            value={examForm.className}
+                            onChange={(e) =>
+                              setExamForm({ ...examForm, className: e.target.value })
+                            }
+                            className="w-full rounded-lg border border-[#D4CEC0] bg-white px-2.5 py-2.5 text-sm font-medium"
+                          >
+                            {currentExamLevel.classes.map((cls) => (
+                              <option key={cls} value={cls}>
+                                {cls}
+                              </option>
+                            ))}
+                          </select>
+                          <select
+                            value={examForm.subject}
+                            onChange={(e) =>
+                              setExamForm({ ...examForm, subject: e.target.value })
+                            }
+                            className="w-full rounded-lg border border-[#D4CEC0] bg-white px-2.5 py-2.5 text-sm font-medium"
+                          >
+                            {(SUBJECTS_BY_LEVEL[examForm.levelKey] || []).map((subj) => (
+                              <option key={subj} value={subj}>
+                                {subj}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                            2 · Topics Covered
+                          </label>
+                          {(NACCA_STRAND_PRESETS[examForm.subject] || []).length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const list = NACCA_STRAND_PRESETS[examForm.subject]
+                                  .map((p) => p.subStrand)
+                                  .join(', ');
+                                setExamForm((prev) => ({ ...prev, topics: list }));
+                              }}
+                              className="text-[11px] font-semibold text-[#1C5D4A] underline"
+                            >
+                              Fill NaCCA topics
+                            </button>
+                          )}
+                        </div>
+                        <textarea
+                          rows={3}
+                          required
+                          value={examForm.topics}
+                          onChange={(e) => setExamForm({ ...examForm, topics: e.target.value })}
+                          className="mt-1.5 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2 text-sm focus:border-[#132620] focus:outline-none"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-[#5A6560]">
+                            Objectives
+                          </label>
+                          <select
+                            value={examForm.mcqCount}
+                            onChange={(e) =>
+                              setExamForm({ ...examForm, mcqCount: Number(e.target.value) })
+                            }
+                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-2 py-2 text-xs font-semibold"
+                          >
+                            {[5, 10, 15, 20, 30].map((n) => (
+                              <option key={n} value={n}>
+                                {n} Qs
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-[#5A6560]">
+                            Theory
+                          </label>
+                          <select
+                            value={examForm.theoryCount}
+                            onChange={(e) =>
+                              setExamForm({ ...examForm, theoryCount: Number(e.target.value) })
+                            }
+                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-2 py-2 text-xs font-semibold"
+                          >
+                            {[2, 3, 4, 5, 6].map((n) => (
+                              <option key={n} value={n}>
+                                {n} Qs
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-[#5A6560]">
+                            Duration
+                          </label>
+                          <input
+                            type="text"
+                            value={examForm.duration}
+                            onChange={(e) =>
+                              setExamForm({ ...examForm, duration: e.target.value })
+                            }
+                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-2 py-2 text-xs font-semibold"
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        type="submit"
+                        disabled={isGenerating}
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1D3B32] disabled:opacity-60"
+                      >
+                        {isGenerating ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin text-[#E5B869]" />
+                            <span>Setting Exam &amp; Marking Scheme...</span>
+                          </>
+                        ) : (
+                          <>
+                            <span>Draft Exam + Marking Scheme</span>
+                            <ArrowRight className="h-4 w-4 text-[#E5B869]" />
+                          </>
+                        )}
+                      </button>
+                    </form>
+                  )}
+
+                  {/* Mobile-only quick sample link (Desktop sees full Live Paper Blueprint on right) */}
+                  <div className="mt-4 border-t border-[#EAE5DA] pt-3 lg:hidden">
+                    <p className="text-[11px] font-semibold text-[#5A6560]">
+                      Want to see the Word layout first? (0 credits)
+                    </p>
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSample('b7_science')}
+                        className="rounded-md border border-[#D9D3C5] bg-[#FAF8F3] px-2.5 py-1 text-[11px] font-semibold text-[#132620]"
+                      >
+                        Sample B7 Science
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSample('shs1_math')}
+                        className="rounded-md border border-[#D9D3C5] bg-[#FAF8F3] px-2.5 py-1 text-[11px] font-semibold text-[#132620]"
+                      >
+                        Sample SHS 1 Math
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSample('b8_exam')}
+                        className="rounded-md border border-[#D9D3C5] bg-[#FAF8F3] px-2.5 py-1 text-[11px] font-semibold text-[#132620]"
+                      >
+                        Sample Exam
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* RIGHT DESK: Live Updating Physical A4 GES Blueprint (Desktop & Tablet) */}
+                <div className="hidden lg:block">
+                  <LivePaperBlueprint
+                    activeTab={activeTab}
+                    profile={profile}
+                    lessonForm={lessonForm}
+                    schemeForm={schemeForm}
+                    examForm={examForm}
+                    isGenerating={isGenerating}
+                    onOpenSample={handleOpenSample}
+                  />
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* Mobile Native Bottom Navigation Dock (Hidden when viewing finished sheet) */}
+      {!activeDoc && (
+        <nav
+          aria-label="Mobile navigation"
+          className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[#D9D3C5] bg-[#FDFCF9]/95 px-2 py-2 backdrop-blur lg:hidden"
+        >
+          <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = activeTab === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setActiveTab(item.id)}
+                  className={`flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition ${
+                    active ? 'bg-[#132620] text-[#FDFCF9]' : 'text-[#5A6560]'
+                  }`}
+                >
+                  <Icon className={`h-4 w-4 ${active ? 'text-[#E5B869]' : ''}`} />
+                  <span>{item.short}</span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
+
+      {/* Modals */}
+      <PricingModal
+        isOpen={pricingOpen}
+        onClose={() => setPricingOpen(false)}
+        teacherEmail={user?.email || profile.email}
+        credits={credits}
+        onPaymentSuccess={handlePaymentSuccess}
+        onReferralBonus={(bonus) => {
+          const next = credits + bonus;
+          setCredits(next);
+          if (user) syncTeacherCreditsCloud(user, next, hasPaid);
+        }}
+      />
+
+      <TeacherProfileModal
+        isOpen={profileOpen}
+        onClose={() => setProfileOpen(false)}
+        profile={profile}
+        onSave={(updated) => {
+          setProfile(updated);
+          if (user) saveTeacherProfileCloud(user, updated);
+          showToast('School & Teacher profile updated.');
+        }}
+      />
+
+      <AuthModal
+        isOpen={authOpen}
+        onClose={() => setAuthOpen(false)}
+        user={user}
+        profile={profile}
+        credits={credits}
+        onOpenProfile={() => setProfileOpen(true)}
+        onOpenPricing={() => setPricingOpen(true)}
+        onSignedOut={() => {
+          setUser(null);
+          showToast('Signed out of your LearningPad account.');
+        }}
+      />
+    </div>
+  );
+}
