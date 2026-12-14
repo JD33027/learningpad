@@ -4,7 +4,7 @@ import { PRICING_PLANS } from '../data/ghanaCurriculum';
 
 const PAYSTACK_PUBLIC_KEY =
   import.meta.env.VITE_PAYSTACK_PUBLIC_KEY ||
-  'pk_test_a77f271d0cc1a4944e4dc083228e7d58ecd0ef05';
+  'pk_test_f146f7da7055d0c388ba87e66583e5abb0e545ce';
 
 export default function PricingModal({
   isOpen,
