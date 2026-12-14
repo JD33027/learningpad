@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Mail, CheckCircle2, Cloud, LogOut, School, Loader2 } from 'lucide-react';
+import { X, Mail, CheckCircle2, Cloud, LogOut, School, Loader2, Shield, Copy } from 'lucide-react';
 import {
   signInWithGoogle,
   signInWithMagicLink,
@@ -12,6 +12,10 @@ export default function AuthModal({
   user,
   profile,
   credits,
+  referralCode,
+  referralCount = 0,
+  isAdmin,
+  onOpenAdmin,
   onOpenProfile,
   onOpenPricing,
   onSignedOut,
@@ -21,6 +25,7 @@ export default function AuthModal({
   const [googleLoading, setGoogleLoading] = useState(false);
   const [linkSentTo, setLinkSentTo] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
+  const [copiedRef, setCopiedRef] = useState(false);
 
   if (!isOpen) return null;
 
@@ -107,10 +112,50 @@ export default function AuthModal({
                   {credits} {credits === 1 ? 'Credit' : 'Credits'}
                 </span>
               </div>
+              {referralCode && (
+                <div className="border-t border-[#E5E0D5] pt-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[#5A6560]">
+                      Invite Link (+5 credits each · {referralCount} joined)
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(
+                          `${window.location.origin}/?ref=${referralCode}`
+                        );
+                        setCopiedRef(true);
+                        setTimeout(() => setCopiedRef(false), 2000);
+                      }}
+                      className="inline-flex items-center gap-1 font-bold text-[#1C5D4A] hover:underline"
+                    >
+                      <Copy className="h-3 w-3" />
+                      <span>{copiedRef ? 'Copied' : 'Copy'}</span>
+                    </button>
+                  </div>
+                  <p className="mt-1 truncate font-mono-code text-[10px] text-[#5A6560]">
+                    {`${window.location.origin}/?ref=${referralCode}`}
+                  </p>
+                </div>
+              )}
               <p className="border-t border-[#E5E0D5] pt-2 text-[11px] text-[#5A6560]">
                 Your Lesson Plans, Schemes, Exams, and MoMo credits sync automatically across your phone and any printing-cafe PC.
               </p>
             </div>
+
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAdmin?.();
+                }}
+                className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#C48A2B]/60 bg-[#FBF6EA] py-2.5 text-xs font-bold text-[#6B4710] hover:bg-[#F6EBD2]"
+              >
+                <Shield className="h-3.5 w-3.5" />
+                <span>Open Founder Admin Console (/admin)</span>
+              </button>
+            )}
 
             <div className="grid grid-cols-2 gap-2">
               <button

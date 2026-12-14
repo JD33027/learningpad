@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { X, Check, Smartphone, ShieldCheck, Share2 } from 'lucide-react';
+import { X, Check, Smartphone, ShieldCheck, Share2, Copy } from 'lucide-react';
 import { PRICING_PLANS } from '../data/ghanaCurriculum';
 
 const PAYSTACK_PUBLIC_KEY =
@@ -11,15 +11,22 @@ export default function PricingModal({
   onClose,
   teacherEmail,
   credits,
+  referralCode,
+  referralCount = 0,
+  isSignedIn,
+  onOpenAuth,
   onPaymentSuccess,
-  onReferralBonus,
 }) {
   const [emailInput, setEmailInput] = useState(teacherEmail || '');
   const [statusMessage, setStatusMessage] = useState('');
   const [processingPlanId, setProcessingPlanId] = useState(null);
-  const [referralClaimed, setReferralClaimed] = useState(false);
+  const [copiedLink, setCopiedLink] = useState(false);
 
   if (!isOpen) return null;
+
+  const personalInviteUrl = referralCode
+    ? `${window.location.origin}/?ref=${referralCode}`
+    : window.location.origin;
 
   const handlePayWithMoMo = (plan) => {
     const cleanEmail = (emailInput || '').trim() || 'teacher@learningpad.gh';
@@ -69,14 +76,19 @@ export default function PricingModal({
     }
   };
 
-  const handleShareReferral = () => {
-    const msg = `Fellow teachers, stop stressing every Sunday night writing lesson notes. I use LearningPad GH to prepare ready-to-print GES/NaCCA Weekly Lesson Plans, 12-Week Schemes & Exams in Word (.docx) in seconds. Try 2 free notes here: ${window.location.origin}`;
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
-    if (!referralClaimed && onReferralBonus) {
-      setReferralClaimed(true);
-      onReferralBonus(2);
-      setStatusMessage('Thank you for sharing with colleagues. +2 bonus free credits added.');
+  const handleCopyInvite = async () => {
+    try {
+      await navigator.clipboard.writeText(personalInviteUrl);
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2500);
+    } catch {
+      setStatusMessage(`Copy your invite link: ${personalInviteUrl}`);
     }
+  };
+
+  const handleShareReferral = () => {
+    const msg = `Fellow teachers, stop stressing every Sunday night writing lesson notes. I use LearningPad GH to prepare ready-to-print GES/NaCCA Weekly Lesson Plans, 12-Week Schemes & Exams in Word (.docx) in seconds. Use my invite link for bonus free credits: ${personalInviteUrl}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -183,24 +195,57 @@ export default function PricingModal({
           })}
         </div>
 
-        {/* Share With Colleagues Bar */}
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D4CEC0] bg-[#FDFCF9] p-4">
-          <div>
-            <p className="text-sm font-bold text-[#132620]">
-              Share with your School WhatsApp Group
-            </p>
-            <p className="text-xs text-[#5A6560]">
-              Help colleagues prepare their Sunday notes faster and receive +2 bonus credits immediately.
-            </p>
+        {/* Real Verified Referral Link Engine */}
+        <div className="mt-5 rounded-xl border border-[#D4CEC0] bg-[#FDFCF9] p-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <p className="text-sm font-bold text-[#132620]">
+                Invite Colleagues — Earn +5 Free Credits Each
+              </p>
+              <p className="text-xs text-[#5A6560]">
+                Every time a teacher signs up through your link, you automatically get <strong>+5 credits</strong> and they get <strong>+2 welcome bonus credits</strong>.
+                {referralCount > 0 ? ` (${referralCount} joined so far!)` : ''}
+              </p>
+            </div>
+
+            {isSignedIn && referralCode ? (
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyInvite}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4CEC0] bg-[#FAF8F3] px-3 py-2 text-xs font-bold text-[#132620] hover:border-[#132620]"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>{copiedLink ? 'Link Copied!' : 'Copy Invite Link'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShareReferral}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#1C5D4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#154A3A]"
+                >
+                  <Share2 className="h-3.5 w-3.5" />
+                  <span>Share on WhatsApp</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onOpenAuth?.();
+                }}
+                className="rounded-lg bg-[#132620] px-4 py-2 text-xs font-bold text-[#FDFCF9] hover:bg-[#1D3B32]"
+              >
+                Sign In to Get Your Invite Link
+              </button>
+            )}
           </div>
-          <button
-            type="button"
-            onClick={handleShareReferral}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#1C5D4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#154A3A]"
-          >
-            <Share2 className="h-3.5 w-3.5" />
-            <span>Share on WhatsApp (+2 Credits)</span>
-          </button>
+
+          {isSignedIn && referralCode && (
+            <p className="mt-2.5 truncate rounded-md bg-[#F3EFE6] px-3 py-1.5 font-mono-code text-[11px] text-[#36443F]">
+              {personalInviteUrl}
+            </p>
+          )}
         </div>
 
         <div className="mt-4 flex items-center justify-center gap-2 text-[11px] text-[#5A6560]">

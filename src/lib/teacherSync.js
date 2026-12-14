@@ -1,10 +1,36 @@
 import { supabase, isSupabaseConfigured } from './supabase';
 
+const PENDING_REF_KEY = 'learningpad_gh_pending_ref_v1';
+
 /**
- * Auth & Cloud Sync helpers for LearningPad GH.
- * Syncs teacher profile, credit balance, saved documents (including click-to-edit updates),
- * and Paystack MoMo credit receipts across phone & printing-cafe PCs.
+ * Capture ?ref=CODE from the landing URL before OAuth/Magic-Link redirects
  */
+export function captureReferralCodeFromUrl() {
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const ref = (params.get('ref') || '').trim();
+    if (ref && /^[a-zA-Z0-9_-]{4,24}$/.test(ref)) {
+      localStorage.setItem(PENDING_REF_KEY, ref.toLowerCase());
+      // Clean URL subtly without reloading
+      params.delete('ref');
+      const cleanSearch = params.toString();
+      const nextUrl = `${window.location.pathname}${cleanSearch ? `?${cleanSearch}` : ''}${window.location.hash}`;
+      window.history.replaceState({}, '', nextUrl);
+      return ref.toLowerCase();
+    }
+    return localStorage.getItem(PENDING_REF_KEY) || '';
+  } catch {
+    return '';
+  }
+}
+
+export function getPendingReferralCode() {
+  try {
+    return localStorage.getItem(PENDING_REF_KEY) || '';
+  } catch {
+    return '';
+  }
+}
 
 export async function signInWithGoogle() {
   if (!isSupabaseConfigured || !supabase) {
@@ -36,12 +62,12 @@ export async function signOutTeacher() {
 }
 
 /**
- * Loads (or initializes) the signed-in teacher's cloud profile & saved library.
+ * Loads (or initializes) the signed-in teacher's cloud profile, claims any pending ?ref=CODE bonus,
+ * checks founder admin status, and fetches saved library + referral count.
  */
 export async function loadTeacherCloudState(user, localFallback) {
   if (!isSupabaseConfigured || !supabase || !user) return null;
 
-  // 1. Fetch or create teacher_profiles row
   let { data: profileRow, error: profileErr } = await supabase
     .from('teacher_profiles')
     .select('*')
@@ -62,6 +88,7 @@ export async function loadTeacherCloudState(user, localFallback) {
 
     const insertPayload = {
       user_id: user.id,
+      email: (user.email || '').toLowerCase(),
       full_name: displayName,
       school_name: localFallback.profile.schoolName || 'Ghana Basic / Senior High School',
       district: localFallback.profile.district || 'Accra Metro Education Directorate',
@@ -83,17 +110,52 @@ export async function loadTeacherCloudState(user, localFallback) {
       return null;
     }
     profileRow = created;
+  } else if (!profileRow.email && user.email) {
+    // Backfill email cleanly for older profiles
+    await supabase
+      .from('teacher_profiles')
+      .update({ email: user.email.toLowerCase() })
+      .eq('user_id', user.id);
+    profileRow.email = user.email.toLowerCase();
   }
 
-  // 2. Fetch saved cloud documents
-  const { data: docRows } = await supabase
-    .from('generated_documents')
-    .select('id, payload, created_at')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-    .limit(40);
+  // Claim any pending ?ref=CODE referral bonus safely via RPC
+  let referralClaimedBonus = 0;
+  const pendingRef = getPendingReferralCode();
+  if (pendingRef) {
+    try {
+      const { data: claimRes } = await supabase.rpc('claim_referral_bonus', {
+        p_code: pendingRef,
+      });
+      if (claimRes?.claimed) {
+        referralClaimedBonus = Number(claimRes.friend_bonus) || 2;
+        profileRow.credits_balance = Number(profileRow.credits_balance || 0) + referralClaimedBonus;
+      }
+      // Clear pending ref once processed (whether claimed, self, or already claimed)
+      if (claimRes && claimRes.reason !== 'missing_user_or_code') {
+        localStorage.removeItem(PENDING_REF_KEY);
+      }
+    } catch (err) {
+      console.warn('Referral claim skipped:', err);
+    }
+  }
 
-  const cloudDocs = (docRows || [])
+  // Parallel fetches: cloud docs, referral count, admin status
+  const [docsRes, refsRes, adminRes] = await Promise.all([
+    supabase
+      .from('generated_documents')
+      .select('id, payload, created_at')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(40),
+    supabase
+      .from('referrals')
+      .select('id', { count: 'exact', head: true })
+      .eq('referrer_user_id', user.id),
+    supabase.rpc('is_learningpad_admin'),
+  ]);
+
+  const cloudDocs = (docsRes.data || [])
     .filter((r) => r?.payload)
     .map((r) => ({
       ...r.payload,
@@ -110,11 +172,14 @@ export async function loadTeacherCloudState(user, localFallback) {
       defaultLevel: profileRow.default_level || 'jhs',
       defaultClass: profileRow.default_class || 'Basic 7 (JHS 1)',
       classSize: String(profileRow.class_size || 40),
-      email: user.email || localFallback.profile.email || '',
+      email: user.email || profileRow.email || localFallback.profile.email || '',
     },
     credits: Number(profileRow.credits_balance ?? 2),
     hasPaid: Boolean(profileRow.is_paid_member),
     referralCode: profileRow.referral_code || '',
+    referralCount: Number(refsRes.count || 0),
+    referralClaimedBonus,
+    isAdmin: Boolean(adminRes.data),
     library: cloudDocs,
   };
 }
@@ -204,4 +269,69 @@ export async function recordMoMoTransactionCloud(user, { plan, reference }) {
     credits_added: plan.credits,
     status: 'completed',
   });
+}
+
+/* ================= FOUNDER ADMIN HELPERS ================= */
+
+export async function fetchAdminOverview() {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const [teachersRes, docsRes, txRes, refsRes] = await Promise.all([
+    supabase
+      .from('teacher_profiles')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(200),
+    supabase
+      .from('generated_documents')
+      .select('id, user_id, doc_type, format_type, class_name, subject, title, created_at')
+      .order('created_at', { ascending: false })
+      .limit(100),
+    supabase
+      .from('credit_transactions')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(100),
+    supabase
+      .from('referrals')
+      .select('id', { count: 'exact', head: true }),
+  ]);
+
+  if (teachersRes.error) throw teachersRes.error;
+
+  const teachers = teachersRes.data || [];
+  const documents = docsRes.data || [];
+  const transactions = txRes.data || [];
+  const totalRevenueGHS = transactions
+    .filter((t) => t.status === 'completed')
+    .reduce((sum, t) => sum + Number(t.amount_ghs || 0), 0);
+
+  return {
+    teachers,
+    documents,
+    transactions,
+    stats: {
+      totalTeachers: teachers.length,
+      paidTeachers: teachers.filter((t) => t.is_paid_member).length,
+      totalDocuments: documents.length,
+      totalRevenueGHS,
+      totalReferrals: Number(refsRes.count || 0),
+    },
+  };
+}
+
+export async function adminGrantTeacherCredits({ targetUserId, creditsToAdd, markPaid, planLabel }) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+  const { data, error } = await supabase.rpc('admin_grant_credits', {
+    target_user_id: targetUserId,
+    credits_to_add: Number(creditsToAdd),
+    mark_paid: Boolean(markPaid),
+    plan_label: planLabel || 'school-pack-grant',
+  });
+  if (error) throw error;
+  return data;
 }

@@ -33,6 +33,7 @@ import {
 import { downloadDocumentAsDocx } from './lib/docxExporter';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import {
+  captureReferralCodeFromUrl,
   loadTeacherCloudState,
   saveTeacherProfileCloud,
   syncTeacherCreditsCloud,
@@ -46,6 +47,7 @@ import LivePaperBlueprint from './components/LivePaperBlueprint';
 import PricingModal from './components/PricingModal';
 import TeacherProfileModal from './components/TeacherProfileModal';
 import AuthModal from './components/AuthModal';
+import AdminDashboard from './components/AdminDashboard';
 
 const STORAGE_KEYS = {
   profile: 'learningpad_gh_profile_v1',
@@ -95,6 +97,18 @@ export default function App() {
   const [authOpen, setAuthOpen] = useState(false);
   const [user, setUser] = useState(null);
   const [syncingCloud, setSyncingCloud] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(false);
+  const [referralCode, setReferralCode] = useState('');
+  const [referralCount, setReferralCount] = useState(0);
+  const [pendingRefBanner, setPendingRefBanner] = useState('');
+  const [isAdminRoute, setIsAdminRoute] = useState(() =>
+    window.location.pathname.startsWith('/admin')
+  );
+
+  // Custom subject toggle states for Lesson Plan, Scheme, and Exam
+  const [customLessonSubjectMode, setCustomLessonSubjectMode] = useState(false);
+  const [customSchemeSubjectMode, setCustomSchemeSubjectMode] = useState(false);
+  const [customExamSubjectMode, setCustomExamSubjectMode] = useState(false);
 
   const [quickPrompt, setQuickPrompt] = useState('');
   const [showLessonDetails, setShowLessonDetails] = useState(false);
@@ -160,6 +174,18 @@ export default function App() {
     localStorage.setItem(STORAGE_KEYS.library, JSON.stringify(library));
   }, [library]);
 
+  // Capture ?ref=CODE on initial landing & listen for browser back/forward on /admin
+  useEffect(() => {
+    const ref = captureReferralCodeFromUrl();
+    if (ref) setPendingRefBanner(ref);
+
+    const onPop = () => {
+      setIsAdminRoute(window.location.pathname.startsWith('/admin'));
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
   // Listen for Supabase Teacher Sign-In (Google OAuth or Email Magic Link) & Sync Cloud Desk
   useEffect(() => {
     if (!isSupabaseConfigured || !supabase) return;
@@ -168,7 +194,12 @@ export default function App() {
     const syncForUser = async (sessionUser) => {
       if (!mounted) return;
       setUser(sessionUser || null);
-      if (!sessionUser) return;
+      if (!sessionUser) {
+        setIsAdmin(false);
+        setReferralCode('');
+        setReferralCount(0);
+        return;
+      }
 
       setSyncingCloud(true);
       try {
@@ -181,6 +212,17 @@ export default function App() {
           setProfile(cloud.profile);
           setCredits(cloud.credits);
           setHasPaid(cloud.hasPaid);
+          setReferralCode(cloud.referralCode || '');
+          setReferralCount(cloud.referralCount || 0);
+          setIsAdmin(Boolean(cloud.isAdmin));
+          if (cloud.referralClaimedBonus > 0) {
+            setPendingRefBanner('');
+            showToast(
+              `Welcome! +${cloud.referralClaimedBonus} referral bonus credits added from your colleague's invite.`
+            );
+          } else {
+            setPendingRefBanner('');
+          }
           if (cloud.library?.length) {
             setLibrary((prev) => {
               const cloudIds = new Set(cloud.library.map((d) => d.id));
@@ -438,12 +480,52 @@ export default function App() {
     }
   };
 
+  const openAdminRoute = () => {
+    window.history.pushState({}, '', '/admin');
+    setIsAdminRoute(true);
+  };
+
+  const exitAdminRoute = () => {
+    window.history.pushState({}, '', '/');
+    setIsAdminRoute(false);
+  };
+
   const navItems = [
     { id: 'lesson', label: 'Lesson Plan', short: 'Lesson', icon: BookOpen },
     { id: 'scheme', label: '12-Wk Scheme', short: 'Scheme', icon: CalendarRange },
     { id: 'exam', label: 'Exams & SBA', short: 'Exams', icon: ClipboardCheck },
     { id: 'library', label: `Library (${library.length})`, short: 'Library', icon: FolderOpen },
   ];
+
+  if (isAdminRoute) {
+    return (
+      <>
+        <AdminDashboard
+          user={user}
+          isAdmin={isAdmin}
+          onOpenAuth={() => setAuthOpen(true)}
+          onExitAdmin={exitAdminRoute}
+        />
+        <AuthModal
+          isOpen={authOpen}
+          onClose={() => setAuthOpen(false)}
+          user={user}
+          profile={profile}
+          credits={credits}
+          referralCode={referralCode}
+          referralCount={referralCount}
+          isAdmin={isAdmin}
+          onOpenAdmin={openAdminRoute}
+          onOpenProfile={() => setProfileOpen(true)}
+          onOpenPricing={() => setPricingOpen(true)}
+          onSignedOut={() => {
+            setUser(null);
+            setIsAdmin(false);
+          }}
+        />
+      </>
+    );
+  }
 
   return (
     <div className="lp-desk-surface min-h-screen text-[#132620]">
@@ -542,6 +624,22 @@ export default function App() {
 
       {/* Main Studio Desk */}
       <main className="mx-auto max-w-6xl px-4 py-5 pb-28 sm:px-6 sm:py-7 lg:pb-12">
+        {pendingRefBanner && !user && (
+          <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#C48A2B]/40 bg-[#FBF6EA] px-4 py-2.5 text-xs text-[#6B4710]">
+            <span>
+              You were invited by a colleague! Sign in free to automatically unlock{' '}
+              <strong>+2 extra welcome credits</strong>.
+            </span>
+            <button
+              type="button"
+              onClick={() => setAuthOpen(true)}
+              className="rounded-md bg-[#132620] px-3 py-1 text-[11px] font-bold text-[#FDFCF9]"
+            >
+              Claim Bonus
+            </button>
+          </div>
+        )}
+
         {toast && (
           <div className="no-print mb-4 flex items-center gap-2 rounded-lg border border-[#1C5D4A]/30 bg-[#EEF5F2] px-4 py-2.5 text-xs font-semibold text-[#132620] sm:text-sm">
             <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1C5D4A]" />
@@ -794,8 +892,28 @@ export default function App() {
                           2 · Subject &amp; NaCCA Strand
                         </label>
                         <select
-                          value={lessonForm.subject}
-                          onChange={(e) => handleLessonSubjectChange(e.target.value)}
+                          value={
+                            customLessonSubjectMode ||
+                            !(SUBJECTS_BY_LEVEL[lessonForm.levelKey] || []).includes(
+                              lessonForm.subject
+                            )
+                              ? '__custom__'
+                              : lessonForm.subject
+                          }
+                          onChange={(e) => {
+                            if (e.target.value === '__custom__') {
+                              setCustomLessonSubjectMode(true);
+                              setLessonForm((prev) => ({
+                                ...prev,
+                                subject: '',
+                                strand: '',
+                                subStrand: '',
+                              }));
+                            } else {
+                              setCustomLessonSubjectMode(false);
+                              handleLessonSubjectChange(e.target.value);
+                            }
+                          }}
                           className="mt-1.5 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm font-medium text-[#132620] focus:border-[#132620] focus:outline-none"
                         >
                           {(SUBJECTS_BY_LEVEL[lessonForm.levelKey] || []).map((subj) => (
@@ -803,7 +921,24 @@ export default function App() {
                               {subj}
                             </option>
                           ))}
+                          <option value="__custom__">Other / Type Any Subject...</option>
                         </select>
+
+                        {(customLessonSubjectMode ||
+                          !(SUBJECTS_BY_LEVEL[lessonForm.levelKey] || []).includes(
+                            lessonForm.subject
+                          )) && (
+                          <input
+                            type="text"
+                            required
+                            value={lessonForm.subject}
+                            onChange={(e) =>
+                              setLessonForm({ ...lessonForm, subject: e.target.value })
+                            }
+                            placeholder="Type any subject (e.g. Food & Nutrition, Graphic Design, Music, Twi)"
+                            className="mt-2 w-full rounded-lg border border-[#1C5D4A] bg-[#FFFDF7] px-3 py-2 text-sm text-[#132620] focus:outline-none"
+                          />
+                        )}
 
                         {lessonPresets.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -1095,10 +1230,23 @@ export default function App() {
                           2 · Subject
                         </label>
                         <select
-                          value={schemeForm.subject}
-                          onChange={(e) =>
-                            setSchemeForm({ ...schemeForm, subject: e.target.value })
+                          value={
+                            customSchemeSubjectMode ||
+                            !(SUBJECTS_BY_LEVEL[schemeForm.levelKey] || []).includes(
+                              schemeForm.subject
+                            )
+                              ? '__custom__'
+                              : schemeForm.subject
                           }
+                          onChange={(e) => {
+                            if (e.target.value === '__custom__') {
+                              setCustomSchemeSubjectMode(true);
+                              setSchemeForm({ ...schemeForm, subject: '' });
+                            } else {
+                              setCustomSchemeSubjectMode(false);
+                              setSchemeForm({ ...schemeForm, subject: e.target.value });
+                            }
+                          }}
                           className="mt-1.5 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm font-medium"
                         >
                           {(SUBJECTS_BY_LEVEL[schemeForm.levelKey] || []).map((subj) => (
@@ -1106,7 +1254,24 @@ export default function App() {
                               {subj}
                             </option>
                           ))}
+                          <option value="__custom__">Other / Type Any Subject...</option>
                         </select>
+
+                        {(customSchemeSubjectMode ||
+                          !(SUBJECTS_BY_LEVEL[schemeForm.levelKey] || []).includes(
+                            schemeForm.subject
+                          )) && (
+                          <input
+                            type="text"
+                            required
+                            value={schemeForm.subject}
+                            onChange={(e) =>
+                              setSchemeForm({ ...schemeForm, subject: e.target.value })
+                            }
+                            placeholder="Type any subject (e.g. Graphic Design, Auto Mechanics, Music)"
+                            className="mt-2 w-full rounded-lg border border-[#1C5D4A] bg-[#FFFDF7] px-3 py-2 text-sm text-[#132620] focus:outline-none"
+                          />
+                        )}
                       </div>
 
                       <div className="grid grid-cols-2 gap-2.5">
@@ -1251,10 +1416,23 @@ export default function App() {
                             ))}
                           </select>
                           <select
-                            value={examForm.subject}
-                            onChange={(e) =>
-                              setExamForm({ ...examForm, subject: e.target.value })
+                            value={
+                              customExamSubjectMode ||
+                              !(SUBJECTS_BY_LEVEL[examForm.levelKey] || []).includes(
+                                examForm.subject
+                              )
+                                ? '__custom__'
+                                : examForm.subject
                             }
+                            onChange={(e) => {
+                              if (e.target.value === '__custom__') {
+                                setCustomExamSubjectMode(true);
+                                setExamForm({ ...examForm, subject: '' });
+                              } else {
+                                setCustomExamSubjectMode(false);
+                                setExamForm({ ...examForm, subject: e.target.value });
+                              }
+                            }}
                             className="w-full rounded-lg border border-[#D4CEC0] bg-white px-2.5 py-2.5 text-sm font-medium"
                           >
                             {(SUBJECTS_BY_LEVEL[examForm.levelKey] || []).map((subj) => (
@@ -1262,8 +1440,25 @@ export default function App() {
                                 {subj}
                               </option>
                             ))}
+                            <option value="__custom__">Other / Type Any Subject...</option>
                           </select>
                         </div>
+
+                        {(customExamSubjectMode ||
+                          !(SUBJECTS_BY_LEVEL[examForm.levelKey] || []).includes(
+                            examForm.subject
+                          )) && (
+                          <input
+                            type="text"
+                            required
+                            value={examForm.subject}
+                            onChange={(e) =>
+                              setExamForm({ ...examForm, subject: e.target.value })
+                            }
+                            placeholder="Type any subject (e.g. Food & Nutrition, Textiles, Music)"
+                            className="mt-2 w-full rounded-lg border border-[#1C5D4A] bg-[#FFFDF7] px-3 py-2 text-sm text-[#132620] focus:outline-none"
+                          />
+                        )}
                       </div>
 
                       <div>
@@ -1450,12 +1645,11 @@ export default function App() {
         onClose={() => setPricingOpen(false)}
         teacherEmail={user?.email || profile.email}
         credits={credits}
+        referralCode={referralCode}
+        referralCount={referralCount}
+        isSignedIn={Boolean(user)}
+        onOpenAuth={() => setAuthOpen(true)}
         onPaymentSuccess={handlePaymentSuccess}
-        onReferralBonus={(bonus) => {
-          const next = credits + bonus;
-          setCredits(next);
-          if (user) syncTeacherCreditsCloud(user, next, hasPaid);
-        }}
       />
 
       <TeacherProfileModal
@@ -1475,10 +1669,17 @@ export default function App() {
         user={user}
         profile={profile}
         credits={credits}
+        referralCode={referralCode}
+        referralCount={referralCount}
+        isAdmin={isAdmin}
+        onOpenAdmin={openAdminRoute}
         onOpenProfile={() => setProfileOpen(true)}
         onOpenPricing={() => setPricingOpen(true)}
         onSignedOut={() => {
           setUser(null);
+          setIsAdmin(false);
+          setReferralCode('');
+          setReferralCount(0);
           showToast('Signed out of your LearningPad account.');
         }}
       />
