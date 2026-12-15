@@ -927,7 +927,7 @@ export default function App() {
       </header>
 
       {/* Main Studio Desk */}
-      <main className="mx-auto max-w-6xl px-4 py-5 pb-28 sm:px-6 sm:py-7 lg:pb-12">
+      <main className="mx-auto w-full max-w-6xl overflow-x-hidden px-3.5 py-4 pb-28 sm:px-6 sm:py-7 lg:pb-12">
         {pendingRefBanner && !user && (
           <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200">
             <span>

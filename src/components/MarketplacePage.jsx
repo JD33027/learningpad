@@ -481,7 +481,7 @@ export default function MarketplacePage({
       initial={{ opacity: 0, y: 10 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.24 }}
-      className="space-y-5"
+      className="w-full min-w-0 max-w-full space-y-4 overflow-hidden sm:space-y-5"
     >
       {/* DEDICATED NATIVE MOBILE MARKET HEADER (App-Store Feel, Zero Bloat!) */}
       <div className="space-y-3 md:hidden">
@@ -591,21 +591,21 @@ export default function MarketplacePage({
 
       {/* VIEW 1: BROWSE MARKET */}
       {view === 'browse' && (
-        <div className="space-y-4">
+        <div className="min-w-0 space-y-3.5 sm:space-y-4">
           {/* Search & Horizontal Swipeable Filter Strip */}
-          <div className="lp-panel flex flex-col gap-2.5 rounded-2xl p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
-            <div className="relative flex-1">
+          <div className="lp-panel flex min-w-0 flex-col gap-2.5 overflow-hidden rounded-2xl p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
+            <div className="relative min-w-0 flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--lp-muted)]" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search BECE Science mock, SHS Math, Scheme..."
+                placeholder="Search BECE Science, SHS Math, Scheme..."
                 className="lp-input pl-9 text-xs sm:text-sm"
               />
             </div>
 
-            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:overflow-visible sm:pb-0">
+            <div className="no-scrollbar flex w-full min-w-0 items-center gap-1.5 overflow-x-auto pb-0.5 sm:w-auto sm:overflow-visible sm:pb-0">
               {['all', 'kg', 'primary', 'jhs', 'shs'].map((lv) => (
                 <button
                   key={lv}
@@ -624,14 +624,14 @@ export default function MarketplacePage({
               <select
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="lp-input w-auto shrink-0 py-1.5 text-xs font-semibold"
+                className="shrink-0 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-bg)] px-2.5 py-1.5 text-[11px] font-semibold text-[var(--lp-text)] focus:border-emerald-600 focus:outline-none"
               >
                 <option value="all">All Types</option>
                 <option value="exam">Exams</option>
-                <option value="lesson_plan">Lesson Plans</option>
+                <option value="lesson_plan">Plans</option>
                 <option value="scheme">Schemes</option>
                 <option value="bundle">Bundles</option>
-                <option value="worksheet">Worksheets</option>
+                <option value="worksheet">SBA</option>
               </select>
             </div>
           </div>
@@ -877,52 +877,54 @@ export default function MarketplacePage({
 
       {/* VIEW 3: MY STORE & PAYSTACK SUBACCOUNT EARNINGS */}
       {view === 'store' && (
-        <div className="grid items-start gap-6 lg:grid-cols-[1.25fr_0.75fr]">
-          <div className="space-y-4">
-            {/* Earnings Summary */}
-            <div className="grid grid-cols-3 gap-3">
-              <div className="lp-panel rounded-2xl p-4">
+        <div className="grid min-w-0 items-start gap-4 lg:grid-cols-[1.25fr_0.75fr] lg:gap-6">
+          <div className="min-w-0 space-y-4">
+            {/* Compact Mobile-Safe Earnings Summary */}
+            <div className="grid grid-cols-3 gap-2 sm:gap-3">
+              <div className="lp-panel rounded-2xl p-3 sm:p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--lp-muted)]">
-                  Your 80% Earnings
+                  Earned (80%)
                 </p>
-                <p className="lp-display mt-1 text-xl text-emerald-700 dark:text-emerald-400 sm:text-2xl">
-                  GHS {activity.totalEarningsGHS.toFixed(2)}
+                <p className="lp-display mt-1 truncate text-base text-emerald-700 dark:text-emerald-400 sm:text-2xl">
+                  GHS {activity.totalEarningsGHS.toFixed(0)}
                 </p>
               </div>
-              <div className="lp-panel rounded-2xl p-4">
+              <div className="lp-panel rounded-2xl p-3 sm:p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--lp-muted)]">
-                  Total Sales
+                  Sales
                 </p>
-                <p className="lp-display mt-1 text-xl text-[var(--lp-text)] sm:text-2xl">
+                <p className="lp-display mt-1 text-base text-[var(--lp-text)] sm:text-2xl">
                   {activity.sales.length}
                 </p>
               </div>
-              <div className="lp-panel rounded-2xl p-4">
+              <div className="lp-panel rounded-2xl p-3 sm:p-4">
                 <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--lp-muted)]">
-                  My Listings
+                  Listed
                 </p>
-                <p className="lp-display mt-1 text-xl text-amber-600 dark:text-amber-400 sm:text-2xl">
+                <p className="lp-display mt-1 text-base text-amber-600 dark:text-amber-400 sm:text-2xl">
                   {myListings.length}
                 </p>
               </div>
             </div>
 
             {/* My Listings List */}
-            <div className="lp-panel rounded-2xl p-5">
+            <div className="lp-panel overflow-hidden rounded-2xl p-4 sm:p-5">
               <div className="flex items-center justify-between gap-2 border-b border-[var(--lp-border)] pb-3">
-                <div>
-                  <h3 className="lp-display text-lg text-[var(--lp-text)]">My Listed Resources</h3>
-                  <p className="text-xs text-[var(--lp-muted)]">
-                    Manage your lesson plans, schemes &amp; exam papers listed for sale.
+                <div className="min-w-0">
+                  <h3 className="lp-display text-base text-[var(--lp-text)] sm:text-lg">
+                    My Listed Resources
+                  </h3>
+                  <p className="text-[11px] text-[var(--lp-muted)] sm:text-xs">
+                    Manage your exams, schemes &amp; notes for sale.
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={openSellModal}
-                  className="inline-flex items-center gap-1 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white"
+                  className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-emerald-700 px-3 py-2 text-xs font-bold text-white"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  <span>New Listing</span>
+                  <span>New</span>
                 </button>
               </div>
 
@@ -945,19 +947,19 @@ export default function MarketplacePage({
 
               {myListings.length === 0 ? (
                 <p className="py-8 text-center text-xs text-[var(--lp-muted)]">
-                  You haven&apos;t listed any resource yet. Click &ldquo;New Listing&rdquo; to earn from your notes &amp; exams!
+                  You haven&apos;t listed any resource yet. Click &ldquo;New&rdquo; to earn from your notes &amp; exams!
                 </p>
               ) : (
                 <div className="mt-3 divide-y divide-[var(--lp-border)]">
                   {myListings.map((item) => (
                     <div
                       key={item.id}
-                      className="flex flex-wrap items-center justify-between gap-3 py-3"
+                      className="flex items-start justify-between gap-2.5 py-3"
                     >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                            className={`shrink-0 rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
                               item.status === 'approved'
                                 ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                                 : item.status === 'rejected'
@@ -968,16 +970,18 @@ export default function MarketplacePage({
                             {item.status === 'approved'
                               ? 'Live'
                               : item.status === 'pending'
-                                ? 'Pending Review'
+                                ? 'Pending'
                                 : item.status}
                           </span>
-                          <p className="truncate text-sm font-bold text-[var(--lp-text)]">
-                            {item.title}
-                          </p>
+                          <span className="font-mono-code text-[11px] font-bold text-amber-600 dark:text-amber-400">
+                            GHS {Number(item.price_ghs).toFixed(0)}
+                          </span>
                         </div>
-                        <p className="mt-0.5 text-xs text-[var(--lp-muted)]">
-                          GHS {Number(item.price_ghs).toFixed(2)} (You earn GHS{' '}
-                          {(Number(item.price_ghs) * 0.8).toFixed(2)}) · {item.sales_count || 0} sold
+                        <p className="mt-1 line-clamp-2 text-xs font-bold text-[var(--lp-text)] sm:text-sm">
+                          {item.title}
+                        </p>
+                        <p className="mt-0.5 text-[11px] text-[var(--lp-muted)]">
+                          You earn GHS {(Number(item.price_ghs) * 0.8).toFixed(2)} · {item.sales_count || 0} sold
                         </p>
                       </div>
                       <button
@@ -985,9 +989,10 @@ export default function MarketplacePage({
                         onClick={async () => {
                           await deleteOwnListing(item.id);
                           await loadMarketData();
+                          onMarketUpdated?.();
                           onToast?.('Listing removed.');
                         }}
-                        className="rounded-lg border border-[var(--lp-border)] p-2 text-[var(--lp-muted)] hover:border-red-500 hover:text-red-500"
+                        className="shrink-0 rounded-lg border border-[var(--lp-border)] p-2 text-[var(--lp-muted)] hover:border-red-500 hover:text-red-500"
                         title="Delete listing"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -1000,12 +1005,14 @@ export default function MarketplacePage({
           </div>
 
           {/* Right: Paystack Subaccount Wallet */}
-          <SellerPayoutCard
-            user={user}
-            profile={profile}
-            onConnected={onProfilePayoutUpdated}
-            onOpenAuth={onOpenAuth}
-          />
+          <div className="min-w-0">
+            <SellerPayoutCard
+              user={user}
+              profile={profile}
+              onConnected={onProfilePayoutUpdated}
+              onOpenAuth={onOpenAuth}
+            />
+          </div>
         </div>
       )}
 
