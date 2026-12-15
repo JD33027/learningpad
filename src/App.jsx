@@ -1155,6 +1155,7 @@ export default function App() {
               <MarketplacePage
                 user={user}
                 profile={profile}
+                isAdmin={isAdmin}
                 library={library}
                 initialSellDoc={pendingSellDoc}
                 initialPreviewListing={pendingPreviewListing}
@@ -1165,6 +1166,11 @@ export default function App() {
                   setAutoOpenSellModal(false);
                 }}
                 onOpenAuth={() => setAuthOpen(true)}
+                onOpenAdmin={openAdminRoute}
+                onMarketUpdated={async () => {
+                  const latest = await fetchMarketplaceListings();
+                  setFeaturedListings(latest || []);
+                }}
                 onOpenDocInEditor={(doc) => {
                   setActiveDoc(doc);
                   window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -1315,12 +1321,12 @@ export default function App() {
               </section>
             ) : (
               /* SPLIT DESK: Left 3-Tap Rail + Right Live Paper Blueprint */
-              <div className="grid items-start gap-6 lg:grid-cols-[410px_1fr]">
-                {/* LEFT RAIL: Clean 3-Step Frosted Stationery Panel */}
+              <div className="grid w-full min-w-0 items-start gap-6 lg:grid-cols-[410px_1fr]">
+                {/* LEFT RAIL: Clean 3-Step Frosted Stationery Panel (min-w-0 + overflow-hidden prevents mobile horizontal blowout!) */}
                 <motion.div
                   layout
                   transition={{ type: 'spring', stiffness: 300, damping: 30 }}
-                  className="lp-panel rounded-2xl p-4 sm:p-5"
+                  className="lp-panel w-full min-w-0 max-w-full overflow-hidden rounded-2xl p-4 sm:p-5"
                 >
                   {/* Native Mobile Studio Mode Switcher (Lesson · Scheme · Exams) */}
                   <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-1 lg:hidden">
@@ -1495,7 +1501,7 @@ export default function App() {
                         )}
 
                         {lessonPresets.length > 0 && (
-                          <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-1">
+                          <div className="no-scrollbar mt-2 flex w-full max-w-full gap-1.5 overflow-x-auto pb-1">
                             {lessonPresets.map((preset, idx) => {
                               const selected = lessonForm.subStrand === preset.subStrand;
                               return (

@@ -223,6 +223,7 @@ export async function fetchMyMarketplaceActivity(userId) {
 export async function publishLearningPadDocToMarket({
   user,
   profile,
+  isAdmin = false,
   doc,
   title,
   description,
@@ -247,7 +248,7 @@ export async function publishLearningPadDocToMarket({
           : 'jhs';
 
   const sellerDisplayName = [profile.title, profile.teacherName].filter(Boolean).join(' ').trim() || 'Educator';
-  const initialStatus = profile.isVerifiedSeller ? 'approved' : 'pending';
+  const initialStatus = isAdmin || profile.isVerifiedSeller ? 'approved' : 'pending';
 
   const { data: listing, error: listErr } = await supabase
     .from('marketplace_listings')
@@ -301,6 +302,7 @@ export async function publishLearningPadDocToMarket({
 export async function publishUploadedFileToMarket({
   user,
   profile,
+  isAdmin = false,
   file,
   levelKey,
   className,
@@ -335,7 +337,7 @@ export async function publishUploadedFileToMarket({
   if (uploadErr) throw uploadErr;
 
   const sellerDisplayName = [profile.title, profile.teacherName].filter(Boolean).join(' ').trim() || 'Educator';
-  const initialStatus = profile.isVerifiedSeller ? 'approved' : 'pending';
+  const initialStatus = isAdmin || profile.isVerifiedSeller ? 'approved' : 'pending';
 
   const highlights = [
     `Original Educator File (${file.name.split('.').pop()?.toUpperCase() || 'DOC'})`,

@@ -117,6 +117,7 @@ function bakeWatermarkedPreviewImage(file) {
 export default function MarketplacePage({
   user,
   profile,
+  isAdmin = false,
   library = [],
   initialSellDoc = null,
   initialPreviewListing = null,
@@ -124,9 +125,11 @@ export default function MarketplacePage({
   onClearInitialSellDoc,
   onClearInitialPreview,
   onOpenAuth,
+  onOpenAdmin,
   onOpenDocInEditor,
   onProfilePayoutUpdated,
   onRefreshLibrary,
+  onMarketUpdated,
   onToast,
 }) {
   const [view, setView] = useState('browse'); // 'browse' | 'purchases' | 'store'
@@ -316,6 +319,7 @@ export default function MarketplacePage({
         created = await publishLearningPadDocToMarket({
           user,
           profile,
+          isAdmin,
           doc,
           title: libForm.title,
           description: libForm.description,
@@ -325,6 +329,7 @@ export default function MarketplacePage({
         created = await publishUploadedFileToMarket({
           user,
           profile,
+          isAdmin,
           file: uploadFile,
           previewImageDataUrl,
           ...uploadForm,
@@ -335,11 +340,12 @@ export default function MarketplacePage({
       setUploadFile(null);
       setPreviewImageDataUrl('');
       await loadMarketData();
-      setView('store');
+      onMarketUpdated?.();
+      setView(created.status === 'approved' ? 'browse' : 'store');
       onToast?.(
         created.status === 'approved'
           ? 'Published live on Staffroom Market!'
-          : 'Submitted for quick quality review — it will appear live once approved.'
+          : 'Saved in My Store (Pending Review) — approve it in Admin → Market Queue to publish live.'
       );
     } catch (err) {
       setSellError(err?.message || 'Could not publish listing.');
@@ -920,6 +926,23 @@ export default function MarketplacePage({
                 </button>
               </div>
 
+              {myListings.some((x) => x.status === 'pending') && (
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                  <span>
+                    Listings marked <strong>Pending Review</strong> are saved safely and appear in <strong>Browse</strong> once approved.
+                  </span>
+                  {isAdmin && onOpenAdmin && (
+                    <button
+                      type="button"
+                      onClick={onOpenAdmin}
+                      className="rounded-lg bg-amber-500 px-2.5 py-1 text-[11px] font-extrabold text-slate-950"
+                    >
+                      Approve in /admin →
+                    </button>
+                  )}
+                </div>
+              )}
+
               {myListings.length === 0 ? (
                 <p className="py-8 text-center text-xs text-[var(--lp-muted)]">
                   You haven&apos;t listed any resource yet. Click &ldquo;New Listing&rdquo; to earn from your notes &amp; exams!
@@ -1227,7 +1250,12 @@ export default function MarketplacePage({
               <div className="mt-4 grid grid-cols-2 gap-1.5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-1">
                 <button
                   type="button"
-                  onClick={() => setSellMode('library')}
+                  onClick={() => {
+                    setSellMode('library');
+                    if (!selectedLibDocId && sellableLibraryDocs.length > 0) {
+                      handleSelectLibDoc(sellableLibraryDocs[0].id);
+                    }
+                  }}
                   className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition ${
                     sellMode === 'library'
                       ? 'bg-emerald-700 text-white'
@@ -1589,7 +1617,7 @@ export default function MarketplacePage({
                       </>
                     ) : (
                       <span>
-                        {profile.isVerifiedSeller ? 'Publish Live Now' : 'Submit to Market'}
+                        {isAdmin || profile.isVerifiedSeller ? 'Publish Live Now' : 'Submit to Market'}
                       </span>
                     )}
                   </button>
