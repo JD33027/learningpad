@@ -83,16 +83,17 @@ export default function AuthModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/75 backdrop-blur-sm sm:items-center sm:p-3"
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 14 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 10 }}
-            transition={{ type: 'spring', stiffness: 320, damping: 28 }}
+            initial={{ opacity: 0, y: 36 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 24 }}
+            transition={{ type: 'spring', stiffness: 340, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-6 text-[var(--lp-text)] shadow-2xl"
+            className="relative max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-3xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-5 text-[var(--lp-text)] shadow-2xl sm:rounded-2xl sm:p-6"
           >
+            <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-500/40 sm:hidden" />
             <button
               type="button"
               onClick={onClose}

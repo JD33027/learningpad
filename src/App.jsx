@@ -970,9 +970,9 @@ export default function App() {
           />
         ) : (
           <div className="space-y-6">
-            {/* Sleek Deep-Emerald Geometric Hero Card (No photo inside — clean aesthetic geometry, compact on mobile!) */}
-            {activeTab !== 'profile' && activeTab !== 'market' && (
-              <section className="relative overflow-hidden rounded-2xl border border-emerald-700/35 bg-gradient-to-br from-[#062C22] via-[#093A2E] to-[#07261E] p-4 text-white shadow-lg sm:rounded-3xl sm:p-7">
+            {/* Sleek Deep-Emerald Geometric Hero Card (Hidden on Library/Market/Profile for crisp app screens!) */}
+            {activeTab !== 'profile' && activeTab !== 'market' && activeTab !== 'library' && (
+              <section className="relative overflow-hidden rounded-2xl border border-emerald-700/35 bg-gradient-to-br from-[#062C22] via-[#093A2E] to-[#07261E] p-3.5 text-white shadow-lg sm:rounded-3xl sm:p-7">
                 {/* Refined Architectural Geometric Pattern (SVG) */}
                 <svg
                   aria-hidden="true"
@@ -995,7 +995,7 @@ export default function App() {
                 </svg>
 
                 <div className="relative z-10 space-y-3 sm:space-y-4">
-                  <div className="flex w-full flex-wrap items-center justify-between gap-2">
+                  <div className="hidden w-full flex-wrap items-center justify-between gap-2 sm:flex">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 sm:px-3 sm:py-1 sm:text-[11px]">
                         <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
@@ -2268,7 +2268,7 @@ export default function App() {
             )}
 
             {/* Featured Staffroom Market Showcase Strip on Homepage */}
-            {activeTab !== 'profile' && activeTab !== 'market' && (
+            {activeTab !== 'profile' && activeTab !== 'market' && activeTab !== 'library' && (
               <MarketShowcaseStrip
                 listings={featuredListings}
                 onOpenMarket={() => {
@@ -2289,7 +2289,7 @@ export default function App() {
             )}
 
             {/* Ghana Schools & Directorates Showcase (Opt-In Network Directory) */}
-            {activeTab !== 'profile' && activeTab !== 'market' && (
+            {activeTab !== 'profile' && activeTab !== 'market' && activeTab !== 'library' && (
               <SchoolsDirectorySection
                 directory={schoolsDirectory}
                 onOpenProfile={() => setActiveTab('profile')}
@@ -2297,7 +2297,7 @@ export default function App() {
             )}
 
             {/* Visual Product Showcase Strip (Hidden on compact mobile for native app feel; shown on tablet/desktop!) */}
-            {activeTab !== 'profile' && activeTab !== 'market' && (
+            {activeTab !== 'profile' && activeTab !== 'market' && activeTab !== 'library' && (
               <section className="no-print lp-panel mt-8 hidden overflow-hidden rounded-3xl md:block">
                 <div className="grid items-center gap-6 p-5 sm:p-7 lg:grid-cols-[0.95fr_1.05fr]">
                   <div className="overflow-hidden rounded-2xl border border-[var(--lp-border)]">

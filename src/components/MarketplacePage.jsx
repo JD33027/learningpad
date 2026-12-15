@@ -477,19 +477,66 @@ export default function MarketplacePage({
       transition={{ duration: 0.24 }}
       className="space-y-5"
     >
-      {/* Marketplace Top Banner */}
-      <section className="relative overflow-hidden rounded-2xl border border-emerald-900/30 bg-gradient-to-br from-[#0B4F3E] via-[#073328] to-[#06271F] p-5 text-white shadow-lg sm:rounded-3xl sm:p-7">
+      {/* DEDICATED NATIVE MOBILE MARKET HEADER (App-Store Feel, Zero Bloat!) */}
+      <div className="space-y-3 md:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <h2 className="lp-display text-xl text-[var(--lp-text)]">Staffroom Market</h2>
+            <p className="text-[11px] text-[var(--lp-muted)]">
+              Earn <strong className="text-emerald-600 dark:text-emerald-400">80%</strong> per sale via Paystack MoMo
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={openSellModal}
+            className="inline-flex items-center gap-1 rounded-xl bg-amber-400 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-sm active:scale-95"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            <span>Sell</span>
+          </button>
+        </div>
+
+        {/* Native 3-Tab Segmented Control */}
+        <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-1">
+          {[
+            { id: 'browse', label: `Browse (${approvedListings.length})`, icon: Store },
+            { id: 'purchases', label: `Bought (${activity.purchases.length})`, icon: ShoppingBag },
+            { id: 'store', label: 'My Store', icon: Wallet },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = view === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setView(tab.id)}
+                className={`inline-flex items-center justify-center gap-1 rounded-xl py-2 text-[11px] font-bold transition ${
+                  active
+                    ? 'bg-emerald-700 text-white shadow-xs'
+                    : 'text-[var(--lp-muted)]'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* DESKTOP MARKETPLACE HERO BANNER */}
+      <section className="relative hidden overflow-hidden rounded-3xl border border-emerald-900/30 bg-gradient-to-br from-[#0B4F3E] via-[#073328] to-[#06271F] p-7 text-white shadow-lg md:block">
         <div className="relative z-10 flex flex-wrap items-center justify-between gap-4">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-300/30 bg-amber-400/15 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-amber-200">
               <Store className="h-3.5 w-3.5" />
               Ghana Staffroom Market · Paystack 80 / 20 Split
             </span>
-            <h2 className="lp-display mt-2 text-2xl text-white sm:text-3xl">
+            <h2 className="lp-display mt-2 text-3xl text-white">
               Buy &amp; sell vetted GES exams, marking schemes &amp; notes.
             </h2>
-            <p className="mt-1 text-xs leading-relaxed text-emerald-100/90 sm:text-sm">
-              Inspect a free preview before paying via MoMo. Teachers keep{' '}
+            <p className="mt-1 text-sm leading-relaxed text-emerald-100/90">
+              Inspect a free watermarked preview before paying via MoMo. Teachers keep{' '}
               <strong className="text-amber-300">80% of every sale</strong> settled automatically to their MoMo or Bank via Paystack Subaccounts.
             </p>
           </div>
@@ -497,14 +544,14 @@ export default function MarketplacePage({
           <button
             type="button"
             onClick={openSellModal}
-            className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-xs font-extrabold text-slate-950 shadow-md transition hover:bg-amber-300 sm:text-sm"
+            className="inline-flex items-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-extrabold text-slate-950 shadow-md transition hover:bg-amber-300"
           >
             <Plus className="h-4 w-4" />
             <span>Sell / Upload Resource</span>
           </button>
         </div>
 
-        {/* Sub-Navigation Pills */}
+        {/* Desktop Sub-Navigation Pills */}
         <div className="relative z-10 mt-5 flex flex-wrap gap-2">
           {[
             { id: 'browse', label: `Browse Market (${approvedListings.length})`, icon: Store },
@@ -539,46 +586,46 @@ export default function MarketplacePage({
       {/* VIEW 1: BROWSE MARKET */}
       {view === 'browse' && (
         <div className="space-y-4">
-          {/* Search & Filter Strip */}
-          <div className="lp-panel flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between">
+          {/* Search & Horizontal Swipeable Filter Strip */}
+          <div className="lp-panel flex flex-col gap-2.5 rounded-2xl p-3 sm:flex-row sm:items-center sm:justify-between sm:p-4">
             <div className="relative flex-1">
               <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-[var(--lp-muted)]" />
               <input
                 type="text"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search BECE Science mock, SHS Core Math, Basic 7 Scheme..."
+                placeholder="Search BECE Science mock, SHS Math, Scheme..."
                 className="lp-input pl-9 text-xs sm:text-sm"
               />
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
+            <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:overflow-visible sm:pb-0">
               {['all', 'kg', 'primary', 'jhs', 'shs'].map((lv) => (
                 <button
                   key={lv}
                   type="button"
                   onClick={() => setLevelFilter(lv)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-bold uppercase transition ${
+                  className={`shrink-0 rounded-lg border px-2.5 py-1.5 text-[11px] font-bold uppercase transition ${
                     levelFilter === lv
                       ? 'border-emerald-600 bg-emerald-700 text-white'
                       : 'border-[var(--lp-border)] bg-[var(--lp-subtle)] text-[var(--lp-muted)] hover:text-[var(--lp-text)]'
                   }`}
                 >
-                  {lv === 'all' ? 'All Levels' : lv}
+                  {lv === 'all' ? 'All' : lv}
                 </button>
               ))}
 
               <select
                 value={typeFilter}
                 onChange={(e) => setTypeFilter(e.target.value)}
-                className="lp-input w-auto py-1.5 text-xs font-semibold"
+                className="lp-input w-auto shrink-0 py-1.5 text-xs font-semibold"
               >
                 <option value="all">All Types</option>
-                <option value="exam">Exam + Marking Scheme</option>
-                <option value="lesson_plan">Weekly Lesson Plan</option>
-                <option value="scheme">12-Week Scheme</option>
-                <option value="bundle">Full Term Bundle</option>
-                <option value="worksheet">Worksheet / SBA</option>
+                <option value="exam">Exams</option>
+                <option value="lesson_plan">Lesson Plans</option>
+                <option value="scheme">Schemes</option>
+                <option value="bundle">Bundles</option>
+                <option value="worksheet">Worksheets</option>
               </select>
             </div>
           </div>
@@ -939,7 +986,7 @@ export default function MarketplacePage({
         </div>
       )}
 
-      {/* FREE 25% PREVIEW & PAYSTACK CHECKOUT MODAL */}
+      {/* FREE 25% PREVIEW & PAYSTACK CHECKOUT BOTTOM SHEET (Mobile) / MODAL (Desktop) */}
       <AnimatePresence>
         {previewListing && (
           <motion.div
@@ -947,15 +994,18 @@ export default function MarketplacePage({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setPreviewListing(null)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-3"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 30 }}
+              transition={{ type: 'spring', stiffness: 340, damping: 32 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-5 text-[var(--lp-text)] shadow-2xl sm:p-7"
+              className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-5 text-[var(--lp-text)] shadow-2xl sm:rounded-2xl sm:p-7"
             >
+              {/* Mobile Native Bottom-Sheet Drag Pill */}
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-500/40 sm:hidden" />
               <button
                 type="button"
                 onClick={() => setPreviewListing(null)}
@@ -1125,7 +1175,7 @@ export default function MarketplacePage({
         )}
       </AnimatePresence>
 
-      {/* SELL / UPLOAD RESOURCE MODAL */}
+      {/* SELL / UPLOAD RESOURCE BOTTOM SHEET (Mobile) / MODAL (Desktop) */}
       <AnimatePresence>
         {sellOpen && (
           <motion.div
@@ -1133,15 +1183,18 @@ export default function MarketplacePage({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={() => setSellOpen(false)}
-            className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-3 backdrop-blur-sm"
+            className="fixed inset-0 z-50 flex items-end justify-center bg-black/80 backdrop-blur-sm sm:items-center sm:p-3"
           >
             <motion.div
-              initial={{ opacity: 0, scale: 0.96, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.96, y: 10 }}
+              initial={{ opacity: 0, y: 40 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 30 }}
+              transition={{ type: 'spring', stiffness: 340, damping: 32 }}
               onClick={(e) => e.stopPropagation()}
-              className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-5 text-[var(--lp-text)] shadow-2xl sm:p-7"
+              className="relative max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-t-3xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-5 text-[var(--lp-text)] shadow-2xl sm:rounded-2xl sm:p-7"
             >
+              {/* Mobile Native Bottom-Sheet Drag Pill */}
+              <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-slate-500/40 sm:hidden" />
               <button
                 type="button"
                 onClick={() => setSellOpen(false)}
@@ -1248,9 +1301,25 @@ export default function MarketplacePage({
 
                       <div>
                         <label className="lp-label">
-                          Price in Ghana Cedis (GHS 5 – 500) · You keep 80% = GHS{' '}
+                          Set Your Price (GHS 5 – 500) · You keep 80% = GHS{' '}
                           {(Number(libForm.priceGHS || 0) * 0.8).toFixed(2)}
                         </label>
+                        <div className="mt-1.5 flex flex-wrap gap-1.5">
+                          {[5, 10, 15, 20, 30, 50].map((amt) => (
+                            <button
+                              key={amt}
+                              type="button"
+                              onClick={() => setLibForm({ ...libForm, priceGHS: amt })}
+                              className={`rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+                                Number(libForm.priceGHS) === amt
+                                  ? 'border-amber-500 bg-amber-500 text-slate-950'
+                                  : 'border-[var(--lp-border)] bg-[var(--lp-subtle)] text-[var(--lp-text)]'
+                              }`}
+                            >
+                              GHS {amt}
+                            </button>
+                          ))}
+                        </div>
                         <input
                           type="number"
                           min="5"
@@ -1261,7 +1330,7 @@ export default function MarketplacePage({
                           onChange={(e) =>
                             setLibForm({ ...libForm, priceGHS: Number(e.target.value) })
                           }
-                          className="lp-input mt-1 text-sm font-bold"
+                          className="lp-input mt-2 text-sm font-bold"
                         />
                       </div>
                     </>
@@ -1367,6 +1436,22 @@ export default function MarketplacePage({
                         <label className="lp-label">
                           Price GHS (80% = GHS {(Number(uploadForm.priceGHS || 0) * 0.8).toFixed(2)})
                         </label>
+                        <div className="mt-1 flex flex-wrap gap-1">
+                          {[5, 10, 15, 20, 30, 50].map((amt) => (
+                            <button
+                              key={amt}
+                              type="button"
+                              onClick={() => setUploadForm({ ...uploadForm, priceGHS: amt })}
+                              className={`rounded-md border px-2 py-0.5 text-[11px] font-bold transition ${
+                                Number(uploadForm.priceGHS) === amt
+                                  ? 'border-amber-500 bg-amber-500 text-slate-950'
+                                  : 'border-[var(--lp-border)] bg-[var(--lp-subtle)] text-[var(--lp-text)]'
+                              }`}
+                            >
+                              {amt}
+                            </button>
+                          ))}
+                        </div>
                         <input
                           type="number"
                           min="5"
@@ -1377,7 +1462,7 @@ export default function MarketplacePage({
                           onChange={(e) =>
                             setUploadForm({ ...uploadForm, priceGHS: Number(e.target.value) })
                           }
-                          className="lp-input mt-1 text-xs font-bold"
+                          className="lp-input mt-1.5 text-xs font-bold"
                         />
                       </div>
                     </div>
