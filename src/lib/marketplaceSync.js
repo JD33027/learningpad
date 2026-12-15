@@ -232,6 +232,11 @@ export async function publishLearningPadDocToMarket({
   if (!isSupabaseConfigured || !supabase || !user) {
     throw new Error('Please sign in first to sell on the Staffroom Market.');
   }
+  if (!profile?.paystackSubaccountCode) {
+    throw new Error(
+      'Connect your Mobile Money or Bank payout wallet first so Paystack can pay your 80% earnings automatically.'
+    );
+  }
   if (!doc || doc.isSample) {
     throw new Error('Built-in sample documents cannot be listed. Draft or edit your own sheet first.');
   }
@@ -318,6 +323,11 @@ export async function publishUploadedFileToMarket({
 }) {
   if (!isSupabaseConfigured || !supabase || !user) {
     throw new Error('Please sign in first to upload resources.');
+  }
+  if (!profile?.paystackSubaccountCode) {
+    throw new Error(
+      'Connect your Mobile Money or Bank payout wallet first so Paystack can pay your 80% earnings automatically.'
+    );
   }
   if (!file) throw new Error('Please choose a PDF or Word (.docx) file to upload.');
   if (file.size > 15 * 1024 * 1024) {

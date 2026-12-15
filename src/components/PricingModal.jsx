@@ -54,50 +54,51 @@ export default function PricingModal({
             { display_name: 'Document Credits', variable_name: 'credits', value: String(plan.credits) },
           ],
         },
-        callback: async (response) => {
+        callback: function (response) {
           const ref = response.reference;
-          if (isSignedIn) {
-            try {
-              const verified = await verifyPaystackPaymentServer({
-                reference: ref,
-                mode: 'credits',
-                planId: plan.id,
-              });
-              setProcessingPlanId(null);
-              onPaymentSuccess({
-                plan,
-                reference: ref,
-                email: cleanEmail,
-                serverVerified: true,
-                creditsBalance: verified.creditsBalance,
-              });
-              setStatusMessage(
-                `Payment verified with Paystack! ${plan.credits} document credits have been added to your desk.`
-              );
-              return;
-            } catch (err) {
-              // If PAYSTACK_SECRET_KEY is not yet added in test environment, gracefully credit local test session
-              if (err?.code !== 'MISSING_PAYSTACK_SECRET') {
+          (async () => {
+            if (isSignedIn) {
+              try {
+                const verified = await verifyPaystackPaymentServer({
+                  reference: ref,
+                  mode: 'credits',
+                  planId: plan.id,
+                });
                 setProcessingPlanId(null);
+                onPaymentSuccess({
+                  plan,
+                  reference: ref,
+                  email: cleanEmail,
+                  serverVerified: true,
+                  creditsBalance: verified.creditsBalance,
+                });
                 setStatusMessage(
-                  err?.message || 'Could not verify payment with Paystack. Please contact support with your reference.'
+                  `Payment verified with Paystack! ${plan.credits} document credits have been added to your desk.`
                 );
                 return;
+              } catch (err) {
+                if (err?.code !== 'MISSING_PAYSTACK_SECRET') {
+                  setProcessingPlanId(null);
+                  setStatusMessage(
+                    err?.message || 'Could not verify payment with Paystack. Please contact support with your reference.'
+                  );
+                  return;
+                }
               }
             }
-          }
-          setProcessingPlanId(null);
-          onPaymentSuccess({
-            plan,
-            reference: ref,
-            email: cleanEmail,
-            serverVerified: false,
-          });
-          setStatusMessage(
-            `Payment received. ${plan.credits} document credits have been added to your desk.`
-          );
+            setProcessingPlanId(null);
+            onPaymentSuccess({
+              plan,
+              reference: ref,
+              email: cleanEmail,
+              serverVerified: false,
+            });
+            setStatusMessage(
+              `Payment received. ${plan.credits} document credits have been added to your desk.`
+            );
+          })();
         },
-        onClose: () => {
+        onClose: function () {
           setProcessingPlanId(null);
         },
       });

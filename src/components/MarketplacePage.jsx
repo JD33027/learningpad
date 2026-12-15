@@ -393,38 +393,40 @@ export default function MarketplacePage({
           mode: 'marketplace',
           listing_id: listing.id,
         },
-        callback: async (response) => {
-          try {
-            const verified = await verifyPaystackPaymentServer({
-              reference: response.reference || init.reference,
-              mode: 'marketplace',
-              listingId: listing.id,
-            });
-            await loadMarketData();
-            onRefreshLibrary?.();
-            setPreviewListing(null);
-
-            if (verified.sourceType === 'learningpad_doc' && verified.fullDocPayload) {
-              onToast?.('Payment verified! Resource unlocked and saved to your Library.');
-              onOpenDocInEditor?.({
-                ...verified.fullDocPayload,
-                id: verified.clonedDocId || `mkt_${listing.id}`,
-                cloudId: verified.clonedDocId || undefined,
+        callback: function (response) {
+          (async () => {
+            try {
+              const verified = await verifyPaystackPaymentServer({
+                reference: response.reference || init.reference,
+                mode: 'marketplace',
+                listingId: listing.id,
               });
-            } else if (verified.signedDownloadUrl) {
-              onToast?.('Payment verified! Starting secure download...');
-              window.open(verified.signedDownloadUrl, '_blank', 'noopener,noreferrer');
-            } else {
-              onToast?.('Payment verified! Resource unlocked in My Purchases.');
-              setView('purchases');
+              await loadMarketData();
+              onRefreshLibrary?.();
+              setPreviewListing(null);
+
+              if (verified.sourceType === 'learningpad_doc' && verified.fullDocPayload) {
+                onToast?.('Payment verified! Resource unlocked and saved to your Library.');
+                onOpenDocInEditor?.({
+                  ...verified.fullDocPayload,
+                  id: verified.clonedDocId || `mkt_${listing.id}`,
+                  cloudId: verified.clonedDocId || undefined,
+                });
+              } else if (verified.signedDownloadUrl) {
+                onToast?.('Payment verified! Starting secure download...');
+                window.open(verified.signedDownloadUrl, '_blank', 'noopener,noreferrer');
+              } else {
+                onToast?.('Payment verified! Resource unlocked in My Purchases.');
+                setView('purchases');
+              }
+            } catch (verErr) {
+              setCheckoutError(verErr?.message || 'Could not verify payment with Paystack.');
+            } finally {
+              setBuyingId(null);
             }
-          } catch (verErr) {
-            setCheckoutError(verErr?.message || 'Could not verify payment with Paystack.');
-          } finally {
-            setBuyingId(null);
-          }
+          })();
         },
-        onClose: () => {
+        onClose: function () {
           setBuyingId(null);
         },
       });
@@ -1240,9 +1242,12 @@ export default function MarketplacePage({
                 List a Resource on Staffroom Market
               </h3>
 
-              {/* Inline Seller Subaccount Warning / Quick Connect if not set up */}
+              {/* Mandatory Step 1: Seller Payout Subaccount Gate */}
               {!profile.paystackSubaccountCode && (
-                <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
+                <div className="mt-4 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5">
+                  <p className="mb-2.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+                    Step 1 Required: Connect your MoMo or Bank payout wallet before listing items for sale.
+                  </p>
                   <SellerPayoutCard
                     compact
                     user={user}
@@ -1614,7 +1619,11 @@ export default function MarketplacePage({
                   </button>
                   <button
                     type="submit"
-                    disabled={sellBusy || (sellMode === 'library' && sellableLibraryDocs.length === 0)}
+                    disabled={
+                      sellBusy ||
+                      !profile.paystackSubaccountCode ||
+                      (sellMode === 'library' && sellableLibraryDocs.length === 0)
+                    }
                     className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-5 py-2.5 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50"
                   >
                     {sellBusy ? (
@@ -1622,6 +1631,8 @@ export default function MarketplacePage({
                         <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         <span>Publishing...</span>
                       </>
+                    ) : !profile.paystackSubaccountCode ? (
+                      <span>Connect Payout Wallet Above First</span>
                     ) : (
                       <span>
                         {isAdmin || profile.isVerifiedSeller ? 'Publish Live Now' : 'Submit to Market'}
