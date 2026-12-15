@@ -13,6 +13,8 @@ import {
   Plus,
   BookOpen,
   XCircle,
+  Store,
+  BadgeCheck,
 } from 'lucide-react';
 import {
   fetchAdminOverview,
@@ -20,6 +22,10 @@ import {
   adminFetchCurriculumQueue,
   adminModerateCurriculumItem,
 } from '../lib/teacherSync';
+import {
+  adminFetchMarketplaceQueue,
+  adminModerateMarketplaceListing,
+} from '../lib/marketplaceSync';
 
 export default function AdminDashboard({
   user,
@@ -31,8 +37,9 @@ export default function AdminDashboard({
   const [error, setError] = useState('');
   const [data, setData] = useState(null);
   const [curriculumQueue, setCurriculumQueue] = useState([]);
+  const [marketData, setMarketData] = useState({ listings: [], purchases: [] });
   const [moderatingId, setModeratingId] = useState(null);
-  const [section, setSection] = useState('teachers'); // 'teachers' | 'curriculum' | 'transactions' | 'documents'
+  const [section, setSection] = useState('teachers'); // 'teachers' | 'market' | 'curriculum' | 'transactions' | 'documents'
   const [query, setQuery] = useState('');
   const [grantingId, setGrantingId] = useState(null);
   const [customCredits, setCustomCredits] = useState({});
@@ -46,12 +53,14 @@ export default function AdminDashboard({
     setLoading(true);
     setError('');
     try {
-      const [overview, queue] = await Promise.all([
+      const [overview, queue, mkt] = await Promise.all([
         fetchAdminOverview(),
         adminFetchCurriculumQueue().catch(() => []),
+        adminFetchMarketplaceQueue().catch(() => ({ listings: [], purchases: [] })),
       ]);
       setData(overview);
       setCurriculumQueue(queue || []);
+      setMarketData(mkt || { listings: [], purchases: [] });
     } catch (err) {
       setError(err?.message || 'Unable to load founder dashboard.');
     } finally {
@@ -81,6 +90,27 @@ export default function AdminDashboard({
         (t.referral_code || '').toLowerCase().includes(q)
     );
   }, [data, query]);
+
+  const handleModerateListing = async (listing, nextStatus, verifySeller = false) => {
+    setModeratingId(listing.id);
+    try {
+      await adminModerateMarketplaceListing({
+        listingId: listing.id,
+        status: nextStatus,
+        verifySeller,
+      });
+      showToast(
+        `${nextStatus === 'approved' ? 'Approved' : 'Rejected'} "${listing.title}"${
+          verifySeller ? ' & verified seller!' : '.'
+        }`
+      );
+      await loadData();
+    } catch (err) {
+      showToast(err?.message || 'Could not update listing status.');
+    } finally {
+      setModeratingId(null);
+    }
+  };
 
   const handleModerateCurriculum = async (item, nextStatus) => {
     setModeratingId(item.id);
@@ -242,9 +272,10 @@ export default function AdminDashboard({
               <div className="inline-flex rounded-xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-1">
                 {[
                   { id: 'teachers', label: `Teachers (${data?.teachers?.length || 0})` },
-                  { id: 'curriculum', label: `Curriculum Queue (${curriculumQueue.length})` },
+                  { id: 'market', label: `Market Queue (${marketData.listings.length})` },
+                  { id: 'curriculum', label: `Curriculum (${curriculumQueue.length})` },
                   { id: 'transactions', label: `MoMo & Grants (${data?.transactions?.length || 0})` },
-                  { id: 'documents', label: `Recent Docs (${data?.documents?.length || 0})` },
+                  { id: 'documents', label: `Docs (${data?.documents?.length || 0})` },
                 ].map((t) => (
                   <button
                     key={t.id}
@@ -422,6 +453,109 @@ export default function AdminDashboard({
                       ))}
                     </tbody>
                   </table>
+                )}
+              </div>
+            )}
+
+            {/* MARKETPLACE LISTINGS QUEUE & 20% PLATFORM COMMISSION */}
+            {section === 'market' && (
+              <div className="lp-panel rounded-2xl p-4 sm:p-5">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--lp-border)] pb-3">
+                  <div>
+                    <p className="inline-flex items-center gap-1.5 text-sm font-bold text-[var(--lp-text)]">
+                      <Store className="h-4 w-4 text-amber-500" />
+                      Staffroom Market Moderation &amp; 20% Commission
+                    </p>
+                    <p className="text-[11px] text-[var(--lp-muted)]">
+                      Approve quality teacher resources so they go live. Platform 20% earned so far:{' '}
+                      <strong className="text-emerald-700 dark:text-emerald-400">
+                        GHS{' '}
+                        {marketData.purchases
+                          .reduce((s, p) => s + Number(p.platform_fee_ghs || 0), 0)
+                          .toFixed(2)}
+                      </strong>{' '}
+                      across {marketData.purchases.length} marketplace sales.
+                    </p>
+                  </div>
+                </div>
+
+                {marketData.listings.length === 0 ? (
+                  <p className="py-10 text-center text-xs text-[var(--lp-muted)]">
+                    No marketplace listings submitted by teachers yet.
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[var(--lp-border)]">
+                    {marketData.listings.map((item) => {
+                      const busy = moderatingId === item.id;
+                      return (
+                        <div
+                          key={item.id}
+                          className="flex flex-col gap-3 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+                        >
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase ${
+                                  item.status === 'approved'
+                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : item.status === 'rejected'
+                                      ? 'bg-red-500/15 text-red-500'
+                                      : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                                }`}
+                              >
+                                {item.status}
+                              </span>
+                              <p className="text-sm font-bold text-[var(--lp-text)]">{item.title}</p>
+                              <span className="font-mono-code text-xs font-bold text-amber-600 dark:text-amber-400">
+                                GHS {Number(item.price_ghs).toFixed(2)}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-xs text-[var(--lp-muted)]">
+                              {item.class_name} · {item.subject} · By {item.seller_name}
+                              {item.seller_school ? ` (${item.seller_school})` : ''} ·{' '}
+                              {item.sales_count || 0} sold
+                            </p>
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            {item.status !== 'approved' && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleModerateListing(item, 'approved', false)}
+                                  className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-3 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600 disabled:opacity-50"
+                                >
+                                  <CheckCircle2 className="h-3.5 w-3.5" />
+                                  <span>Approve</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busy}
+                                  onClick={() => handleModerateListing(item, 'approved', true)}
+                                  className="inline-flex items-center gap-1 rounded-lg border border-blue-500/40 bg-blue-500/10 px-2.5 py-1.5 text-[11px] font-bold text-blue-700 hover:bg-blue-500/20 disabled:opacity-50 dark:text-blue-300"
+                                >
+                                  <BadgeCheck className="h-3.5 w-3.5" />
+                                  <span>Approve + Verify Seller</span>
+                                </button>
+                              </>
+                            )}
+                            {item.status !== 'rejected' && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleModerateListing(item, 'rejected', false)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 bg-red-500/10 px-2.5 py-1.5 text-[11px] font-bold text-red-600 hover:bg-red-500/20 disabled:opacity-50 dark:text-red-400"
+                              >
+                                <XCircle className="h-3.5 w-3.5" />
+                                <span>Reject</span>
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 )}
               </div>
             )}

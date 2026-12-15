@@ -25,6 +25,7 @@ import {
   Sun,
   Moon,
   UserCog,
+  Store,
 } from 'lucide-react';
 import {
   EDUCATION_LEVELS,
@@ -63,6 +64,7 @@ import PricingModal from './components/PricingModal';
 import TeacherProfileModal from './components/TeacherProfileModal';
 import TeacherProfilePage from './components/TeacherProfilePage';
 import SchoolsDirectorySection from './components/SchoolsDirectorySection';
+import MarketplacePage from './components/MarketplacePage';
 import AuthModal from './components/AuthModal';
 import AdminDashboard from './components/AdminDashboard';
 import LegalPage from './components/LegalPage';
@@ -96,6 +98,12 @@ const DEFAULT_PROFILE = {
   schoolCode: '',
   teachingSubjects: [],
   customSubjects: [],
+  paystackSubaccountCode: '',
+  payoutChannel: '',
+  payoutBankCode: '',
+  payoutAccountNumber: '',
+  payoutAccountName: '',
+  isVerifiedSeller: false,
   email: '',
 };
 
@@ -639,14 +647,23 @@ export default function App() {
     }
   };
 
-  const handlePaymentSuccess = ({ plan, reference, email }) => {
-    const nextCredits = credits + plan.credits;
+  const handlePaymentSuccess = ({
+    plan,
+    reference,
+    email,
+    serverVerified = false,
+    creditsBalance,
+  }) => {
+    const nextCredits =
+      serverVerified && typeof creditsBalance === 'number'
+        ? creditsBalance
+        : credits + plan.credits;
     setCredits(nextCredits);
     setHasPaid(true);
     if (email && !profile.email) {
       setProfile((p) => ({ ...p, email }));
     }
-    if (user) {
+    if (user && !serverVerified) {
       syncTeacherCreditsCloud(user, nextCredits, true);
       recordMoMoTransactionCloud(user, { plan, reference });
     }
@@ -712,6 +729,13 @@ export default function App() {
       short: 'Exams',
       icon: ClipboardCheck,
       pillClass: 'bg-blue-700',
+    },
+    {
+      id: 'market',
+      label: 'Market',
+      short: 'Market',
+      icon: Store,
+      pillClass: 'bg-amber-600',
     },
     {
       id: 'library',
@@ -927,7 +951,7 @@ export default function App() {
         ) : (
           <div className="space-y-6">
             {/* Sleek Deep-Emerald Geometric Hero Card (No photo inside — clean aesthetic geometry, compact on mobile!) */}
-            {activeTab !== 'profile' && (
+            {activeTab !== 'profile' && activeTab !== 'market' && (
               <section className="relative overflow-hidden rounded-2xl border border-emerald-700/35 bg-gradient-to-br from-[#062C22] via-[#093A2E] to-[#07261E] p-4 text-white shadow-lg sm:rounded-3xl sm:p-7">
                 {/* Refined Architectural Geometric Pattern (SVG) */}
                 <svg
@@ -1088,6 +1112,10 @@ export default function App() {
                   return res;
                 }}
                 onOpenAuth={() => setAuthOpen(true)}
+                onProfilePayoutUpdated={(payoutPatch) => {
+                  setProfile((prev) => ({ ...prev, ...payoutPatch }));
+                  showToast('Paystack Subaccount payout wallet connected!');
+                }}
                 onOpenPricing={() => setPricingOpen(true)}
                 onOpenAdmin={openAdminRoute}
                 onSignOut={async () => {
@@ -1100,6 +1128,31 @@ export default function App() {
                   setSchoolColleagues([]);
                   showToast('Signed out of your LearningPad account.');
                 }}
+              />
+            ) : activeTab === 'market' ? (
+              <MarketplacePage
+                user={user}
+                profile={profile}
+                library={library}
+                onOpenAuth={() => setAuthOpen(true)}
+                onOpenDocInEditor={(doc) => {
+                  setActiveDoc(doc);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onProfilePayoutUpdated={(payoutPatch) => {
+                  setProfile((prev) => ({ ...prev, ...payoutPatch }));
+                  showToast('Paystack Subaccount payout wallet connected!');
+                }}
+                onRefreshLibrary={async () => {
+                  if (!user) return;
+                  const refreshed = await loadTeacherCloudState(user, {
+                    profile,
+                    credits,
+                    hasPaid,
+                  });
+                  if (refreshed?.library) setLibrary(refreshed.library);
+                }}
+                onToast={showToast}
               />
             ) : activeTab === 'library' ? (
               <section className="lp-panel rounded-2xl p-5 sm:p-7">
@@ -2143,7 +2196,7 @@ export default function App() {
             )}
 
             {/* Ghana Schools & Directorates Showcase (Opt-In Network Directory) */}
-            {activeTab !== 'profile' && (
+            {activeTab !== 'profile' && activeTab !== 'market' && (
               <SchoolsDirectorySection
                 directory={schoolsDirectory}
                 onOpenProfile={() => setActiveTab('profile')}
@@ -2151,7 +2204,7 @@ export default function App() {
             )}
 
             {/* Visual Product Showcase Strip (Hidden on compact mobile for native app feel; shown on tablet/desktop!) */}
-            {activeTab !== 'profile' && (
+            {activeTab !== 'profile' && activeTab !== 'market' && (
               <section className="no-print lp-panel mt-8 hidden overflow-hidden rounded-3xl md:block">
                 <div className="grid items-center gap-6 p-5 sm:p-7 lg:grid-cols-[0.95fr_1.05fr]">
                   <div className="overflow-hidden rounded-2xl border border-[var(--lp-border)]">
@@ -2248,7 +2301,7 @@ export default function App() {
           aria-label="Mobile navigation"
           className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[var(--lp-border)] bg-[var(--lp-surface)]/95 px-1.5 py-1.5 backdrop-blur-md lg:hidden"
         >
-          <div className="mx-auto grid max-w-md grid-cols-5 gap-0.5">
+          <div className="mx-auto grid max-w-md grid-cols-6 gap-0.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;

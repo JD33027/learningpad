@@ -27,6 +27,7 @@ import {
 } from '../data/ghanaCurriculum';
 import { GHANA_REGIONS } from '../data/ghanaDistricts';
 import DistrictCombobox from './DistrictCombobox';
+import SellerPayoutCard from './SellerPayoutCard';
 
 export default function TeacherProfilePage({
   profile,
@@ -42,6 +43,7 @@ export default function TeacherProfilePage({
   onSaveProfile,
   onAddCustomCurriculum,
   onJoinOrCreateSchoolCode,
+  onProfilePayoutUpdated,
   onOpenAuth,
   onOpenPricing,
   onOpenAdmin,
@@ -821,6 +823,14 @@ export default function TeacherProfilePage({
             )}
           </div>
         </div>
+
+        {/* Seller Payout Wallet (Paystack Subaccount — 80% Split) */}
+        <SellerPayoutCard
+          user={user}
+          profile={profile}
+          onConnected={onProfilePayoutUpdated}
+          onOpenAuth={onOpenAuth}
+        />
 
         {/* School Staffroom & Colleagues Connect Card */}
         <div className="lp-panel rounded-2xl p-5">

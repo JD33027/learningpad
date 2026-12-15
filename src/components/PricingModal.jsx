@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, Smartphone, ShieldCheck, Share2, Copy } from 'lucide-react';
 import { PRICING_PLANS } from '../data/ghanaCurriculum';
+import { verifyPaystackPaymentServer } from '../lib/marketplaceSync';
 
 const PAYSTACK_PUBLIC_KEY =
   import.meta.env.VITE_PAYSTACK_PUBLIC_KEY ||
@@ -53,12 +54,44 @@ export default function PricingModal({
             { display_name: 'Document Credits', variable_name: 'credits', value: String(plan.credits) },
           ],
         },
-        callback: (response) => {
+        callback: async (response) => {
+          const ref = response.reference;
+          if (isSignedIn) {
+            try {
+              const verified = await verifyPaystackPaymentServer({
+                reference: ref,
+                mode: 'credits',
+                planId: plan.id,
+              });
+              setProcessingPlanId(null);
+              onPaymentSuccess({
+                plan,
+                reference: ref,
+                email: cleanEmail,
+                serverVerified: true,
+                creditsBalance: verified.creditsBalance,
+              });
+              setStatusMessage(
+                `Payment verified with Paystack! ${plan.credits} document credits have been added to your desk.`
+              );
+              return;
+            } catch (err) {
+              // If PAYSTACK_SECRET_KEY is not yet added in test environment, gracefully credit local test session
+              if (err?.code !== 'MISSING_PAYSTACK_SECRET') {
+                setProcessingPlanId(null);
+                setStatusMessage(
+                  err?.message || 'Could not verify payment with Paystack. Please contact support with your reference.'
+                );
+                return;
+              }
+            }
+          }
           setProcessingPlanId(null);
           onPaymentSuccess({
             plan,
-            reference: response.reference,
+            reference: ref,
             email: cleanEmail,
+            serverVerified: false,
           });
           setStatusMessage(
             `Payment received. ${plan.credits} document credits have been added to your desk.`

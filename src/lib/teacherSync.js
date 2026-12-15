@@ -220,6 +220,12 @@ export async function loadTeacherCloudState(user, localFallback) {
       customSubjects: Array.isArray(profileRow.custom_subjects)
         ? profileRow.custom_subjects
         : [],
+      paystackSubaccountCode: profileRow.paystack_subaccount_code || '',
+      payoutChannel: profileRow.payout_channel || '',
+      payoutBankCode: profileRow.payout_bank_code || '',
+      payoutAccountNumber: profileRow.payout_account_number || '',
+      payoutAccountName: profileRow.payout_account_name || '',
+      isVerifiedSeller: Boolean(profileRow.is_verified_seller),
       email: user.email || profileRow.email || localFallback.profile.email || '',
     },
     credits: Number(profileRow.credits_balance ?? 2),
