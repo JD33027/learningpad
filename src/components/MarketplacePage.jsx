@@ -45,12 +45,84 @@ const DOC_TYPE_LABELS = {
   worksheet: 'Worksheet / SBA',
 };
 
+/**
+ * Bakes a permanent diagonal watermark + soft bottom-35% blur directly into a preview image's pixels
+ * so buyers can inspect real formatting without being able to copy, strip, or print a usable free sheet.
+ */
+function bakeWatermarkedPreviewImage(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxW = 680;
+        const scale = Math.min(1, maxW / img.naturalWidth);
+        const w = Math.round(img.naturalWidth * scale);
+        const h = Math.round(img.naturalHeight * scale);
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+
+        // Draw crisp top portion
+        ctx.drawImage(img, 0, 0, w, h);
+
+        // Softly blur the bottom 38% so full answers/questions remain locked
+        const blurTop = Math.round(h * 0.62);
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, blurTop, w, h - blurTop);
+        ctx.clip();
+        ctx.filter = 'blur(8px)';
+        ctx.drawImage(img, 0, 0, w, h);
+        ctx.restore();
+
+        // Dark fade over bottom locked area
+        const grad = ctx.createLinearGradient(0, blurTop, 0, h);
+        grad.addColorStop(0, 'rgba(6, 39, 31, 0.12)');
+        grad.addColorStop(1, 'rgba(6, 39, 31, 0.88)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, blurTop, w, h - blurTop);
+
+        // Bake tiled diagonal anti-theft watermark directly into pixels
+        ctx.save();
+        ctx.translate(w / 2, h / 2);
+        ctx.rotate(-Math.PI / 6);
+        ctx.font = '700 18px sans-serif';
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+        ctx.textAlign = 'center';
+        for (let y = -h; y < h; y += 92) {
+          for (let x = -w; x < w; x += 280) {
+            ctx.fillText('LEARNINGPAD PREVIEW · LOCKED', x, y);
+          }
+        }
+        ctx.restore();
+
+        // Bottom lock caption
+        ctx.fillStyle = '#FCD34D';
+        ctx.font = '700 14px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('PAY VIA MOMO TO UNLOCK FULL CLEAN FILE', w / 2, h - 22);
+
+        resolve(canvas.toDataURL('image/jpeg', 0.78));
+      };
+      img.onerror = () => resolve('');
+      img.src = reader.result;
+    };
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
+}
+
 export default function MarketplacePage({
   user,
   profile,
   library = [],
   initialSellDoc = null,
+  initialPreviewListing = null,
+  autoOpenSell = false,
   onClearInitialSellDoc,
+  onClearInitialPreview,
   onOpenAuth,
   onOpenDocInEditor,
   onProfilePayoutUpdated,
@@ -86,6 +158,7 @@ export default function MarketplacePage({
   const [selectedLibDocId, setSelectedLibDocId] = useState('');
   const [libForm, setLibForm] = useState({ title: '', description: '', priceGHS: 15 });
   const [uploadFile, setUploadFile] = useState(null);
+  const [previewImageDataUrl, setPreviewImageDataUrl] = useState('');
   const [uploadForm, setUploadForm] = useState({
     levelKey: profile.defaultLevel || 'jhs',
     className: profile.defaultClass || 'Basic 9 (JHS 3)',
@@ -116,6 +189,19 @@ export default function MarketplacePage({
   useEffect(() => {
     loadMarketData();
   }, [user?.id]);
+
+  useEffect(() => {
+    if (!initialPreviewListing) return;
+    setCheckoutError('');
+    setPreviewListing(initialPreviewListing);
+    onClearInitialPreview?.();
+  }, [initialPreviewListing]);
+
+  useEffect(() => {
+    if (!autoOpenSell) return;
+    openSellModal();
+    onClearInitialPreview?.();
+  }, [autoOpenSell]);
 
   // 1-Tap Sell handoff from Library or Document Preview
   useEffect(() => {
@@ -240,12 +326,14 @@ export default function MarketplacePage({
           user,
           profile,
           file: uploadFile,
+          previewImageDataUrl,
           ...uploadForm,
         });
       }
 
       setSellOpen(false);
       setUploadFile(null);
+      setPreviewImageDataUrl('');
       await loadMarketData();
       setView('store');
       onToast?.(
@@ -910,18 +998,42 @@ export default function MarketplacePage({
                   </div>
                 )}
 
-              {/* Sample Content Snippet (Protected 25% Preview) */}
-              <div className="mt-4 rounded-xl border border-dashed border-[var(--lp-border)] bg-[var(--lp-bg)] p-4 space-y-2.5">
-                <div className="flex items-center justify-between">
+              {/* Sample Content Snippet (Protected Anti-Copy 25% Preview) */}
+              <div
+                onContextMenu={(e) => e.preventDefault()}
+                className="relative mt-4 select-none overflow-hidden rounded-xl border border-dashed border-[var(--lp-border)] bg-[var(--lp-bg)] p-4 space-y-2.5"
+              >
+                {/* Anti-theft diagonal watermark overlay */}
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center opacity-[0.07]"
+                >
+                  <span className="-rotate-12 text-2xl font-black uppercase tracking-[0.25em] text-emerald-500">
+                    LearningPad Preview Only
+                  </span>
+                </div>
+
+                <div className="relative z-20 flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
                     <BookOpen className="h-3.5 w-3.5" />
-                    Sample Excerpt
+                    Protected Sample Preview
                   </span>
                   <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-[var(--lp-muted)]">
                     <Lock className="h-3 w-3" />
-                    Full document + Marking Scheme unlocks after payment
+                    Full clean file unlocks after MoMo payment
                   </span>
                 </div>
+
+                {previewListing.preview_data?.previewImageDataUrl && (
+                  <div className="relative z-20 overflow-hidden rounded-xl border border-[var(--lp-border)]">
+                    <img
+                      src={previewListing.preview_data.previewImageDataUrl}
+                      alt="Watermarked Page 1 Preview"
+                      draggable={false}
+                      className="max-h-72 w-full object-contain bg-white"
+                    />
+                  </div>
+                )}
 
                 {previewListing.preview_data?.sampleMcqs?.length > 0 && (
                   <div className="space-y-2 text-xs">
@@ -1307,6 +1419,36 @@ export default function MarketplacePage({
                         placeholder="e.g. 40 Objective Questions + 5 Theory Questions covering Separation of Mixtures, Crop Production, Electricity..."
                         className="lp-input mt-1 text-xs"
                       />
+                    </div>
+
+                    <div>
+                      <label className="lp-label">
+                        Optional Page 1 Screenshot (Auto-Watermarked &amp; Bottom-Blurred)
+                      </label>
+                      <div className="mt-1 flex flex-wrap items-center gap-2.5">
+                        <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-3 py-2 text-xs font-semibold text-[var(--lp-text)] hover:border-emerald-600">
+                          <Eye className="h-3.5 w-3.5 text-amber-500" />
+                          <span>
+                            {previewImageDataUrl ? 'Change Preview Image' : 'Add Sample Page Image'}
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/png,image/jpeg,image/webp"
+                            onChange={async (e) => {
+                              const f = e.target.files?.[0];
+                              if (!f) return;
+                              const baked = await bakeWatermarkedPreviewImage(f);
+                              setPreviewImageDataUrl(baked);
+                            }}
+                            className="hidden"
+                          />
+                        </label>
+                        {previewImageDataUrl && (
+                          <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+                            ✓ Watermarked &amp; blurred preview ready
+                          </span>
+                        )}
+                      </div>
                     </div>
 
                     <div className="flex flex-wrap gap-4 text-xs">

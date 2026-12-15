@@ -108,6 +108,43 @@ Deno.serve(async (req: Request) => {
     }
     const user = userData.user;
 
+    if (action === "resolve_account") {
+      if (!paystackSecret) {
+        return jsonResponse({ resolved: false, message: "Paystack key not configured." });
+      }
+      const bankCode = String(body.bankCode || "").trim();
+      const rawNumber = String(body.accountNumber || "").replace(/[^0-9]/g, "");
+      if (!bankCode || rawNumber.length < 9 || rawNumber.length > 16) {
+        return jsonResponse({ resolved: false, message: "Enter a full account or MoMo number." });
+      }
+
+      try {
+        const res = await fetch(
+          `https://api.paystack.co/bank/resolve?account_number=${encodeURIComponent(rawNumber)}&bank_code=${encodeURIComponent(bankCode)}`,
+          {
+            headers: { Authorization: `Bearer ${paystackSecret}` },
+          }
+        );
+        const json = await res.json().catch(() => ({}));
+        if (res.ok && json?.status && json?.data?.account_name) {
+          return jsonResponse({
+            resolved: true,
+            accountName: String(json.data.account_name),
+            accountNumber: String(json.data.account_number || rawNumber),
+          });
+        }
+        return jsonResponse({
+          resolved: false,
+          message: json?.message || "Could not verify account name right now.",
+        });
+      } catch {
+        return jsonResponse({
+          resolved: false,
+          message: "Account verification service momentarily unavailable.",
+        });
+      }
+    }
+
     if (action === "register") {
       if (!paystackSecret) {
         return jsonResponse(
@@ -169,14 +206,19 @@ Deno.serve(async (req: Request) => {
 
       const { error: updateErr } = await supabaseAdmin
         .from("teacher_profiles")
-        .update({
-          paystack_subaccount_code: subaccountCode,
-          payout_channel: channel,
-          payout_bank_code: bankCode,
-          payout_account_number: rawNumber,
-          payout_account_name: verifiedName,
-        })
-        .eq("user_id", user.id);
+        .upsert(
+          {
+            user_id: user.id,
+            email: (user.email || "").toLowerCase(),
+            full_name: verifiedName,
+            paystack_subaccount_code: subaccountCode,
+            payout_channel: channel,
+            payout_bank_code: bankCode,
+            payout_account_number: rawNumber,
+            payout_account_name: verifiedName,
+          },
+          { onConflict: "user_id" }
+        );
 
       if (updateErr) {
         return jsonResponse({ error: updateErr.message }, 500);

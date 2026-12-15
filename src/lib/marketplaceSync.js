@@ -139,6 +139,22 @@ export async function fetchGhanaPayoutChannels() {
   }
 }
 
+export async function resolveGhanaAccountName({ bankCode, accountNumber }) {
+  try {
+    return await callEdgeFunction(
+      'paystack-subaccount',
+      {
+        action: 'resolve_account',
+        bankCode,
+        accountNumber,
+      },
+      true
+    );
+  } catch {
+    return { resolved: false };
+  }
+}
+
 export async function registerSellerPaystackSubaccount({
   channel,
   bankCode,
@@ -293,6 +309,7 @@ export async function publishUploadedFileToMarket({
   title,
   description,
   previewNotes,
+  previewImageDataUrl = '',
   hasMarkingScheme,
   hasDiagrams,
   priceGHS,
@@ -353,6 +370,7 @@ export async function publishUploadedFileToMarket({
         fileSizeKB: Math.max(1, Math.round(file.size / 1024)),
         highlights,
         sampleNotes: (previewNotes || '').trim().slice(0, 400),
+        previewImageDataUrl: previewImageDataUrl || '',
       },
       has_marking_scheme: Boolean(hasMarkingScheme),
       has_diagrams: Boolean(hasDiagrams),

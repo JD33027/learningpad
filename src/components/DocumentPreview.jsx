@@ -392,7 +392,72 @@ function LessonPlanSheet({ doc, isShs, isFreeUser, onMetaChange, onDayChange }) 
         </p>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* MOBILE STACKED METADATA CARDS (Zero horizontal scroll on phones; hidden on desktop & print) */}
+      <div className="no-print space-y-2.5 md:hidden">
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="rounded-lg border border-[#D9D3C5] bg-[#F8F5EE] p-2.5">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-[#5A6560]">
+              Subject &amp; Class
+            </span>
+            <p className="mt-0.5 font-bold text-[#132620]">{m.subject}</p>
+            <p className="text-[11px] text-[#4F5B56]">{m.className} ({m.classSize} learners)</p>
+          </div>
+          <div className="rounded-lg border border-[#D9D3C5] bg-[#F8F5EE] p-2.5">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-[#5A6560]">
+              Schedule
+            </span>
+            <p className="mt-0.5 font-bold text-[#132620]">{m.term} · {m.weekNumber}</p>
+            <p className="text-[11px] text-[#4F5B56]">{m.duration} · Ends {m.weekEnding}</p>
+          </div>
+        </div>
+
+        <div className="rounded-lg border border-[#D9D3C5] bg-white p-3 text-xs space-y-2">
+          <div>
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+              Strand &amp; Sub-Strand
+            </span>
+            <p className="mt-0.5 font-semibold text-[#132620]">
+              {m.strand} — {m.subStrand}
+            </p>
+          </div>
+          <div className="border-t border-[#EAE5DA] pt-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#5A6560]">
+              Content Standard
+            </span>
+            <EditableText
+              value={m.contentStandard}
+              onChange={(v) => onMetaChange('contentStandard', v)}
+              multiline
+            />
+          </div>
+          <div className="border-t border-[#EAE5DA] pt-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#5A6560]">
+              Indicator
+            </span>
+            <EditableText
+              value={m.indicator}
+              onChange={(v) => onMetaChange('indicator', v)}
+              multiline
+            />
+          </div>
+          <div className="border-t border-[#EAE5DA] pt-2">
+            <span className="text-[10px] font-bold uppercase tracking-wider text-[#5A6560]">
+              TLRs &amp; Core Competencies
+            </span>
+            <EditableText
+              value={m.tlrs}
+              onChange={(v) => onMetaChange('tlrs', v)}
+              multiline
+            />
+            <p className="mt-1 text-[11px] text-[#5A6560]">
+              {(m.competencies || []).join(' · ')}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {/* DESKTOP & PRINT OFFICIAL GES METADATA TABLE */}
+      <div className="hidden overflow-x-auto md:block print:block">
         <table className="w-full min-w-[620px] border-collapse border border-[#3B4A44] text-xs sm:text-[13px]">
           <tbody>
             <tr>
@@ -583,8 +648,102 @@ function LessonPlanSheet({ doc, isShs, isFreeUser, onMetaChange, onDayChange }) 
         </table>
       </div>
 
-      {/* 3-Phase Daily Lesson Matrix */}
-      <div className="overflow-x-auto">
+      {/* MOBILE STACKED DAY-BY-DAY LESSON CARDS (Zero horizontal scrolling on phones!) */}
+      <div className="no-print space-y-3 md:hidden">
+        {(doc.days || []).map((d, idx) => (
+          <div
+            key={idx}
+            className="overflow-hidden rounded-xl border border-[#B9B3A5] bg-white text-xs"
+          >
+            <div className="border-b border-[#D9D3C5] bg-[#E8E3D8] px-3 py-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="font-bold text-[#132620]">{d.day}</span>
+                <span className="text-[10px] font-semibold text-[#4F5B56]">{m.duration}</span>
+              </div>
+              {d.focus && (
+                <EditableText
+                  value={d.focus}
+                  onChange={(v) => onDayChange(idx, 'focus', v)}
+                  className="mt-0.5 text-[11px] italic text-[#2F3E38]"
+                  multiline
+                />
+              )}
+            </div>
+
+            <div className="divide-y divide-[#EAE5DA] p-3 space-y-2.5">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+                  Phase 1: Starter (10 mins)
+                </p>
+                <EditableText
+                  value={d.phase1Starter}
+                  onChange={(v) => onDayChange(idx, 'phase1Starter', v)}
+                  className="mt-0.5 leading-relaxed"
+                  multiline
+                />
+              </div>
+
+              <div className="pt-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+                  {isShs
+                    ? 'Phase 2: Main — Teacher Activities (40 mins)'
+                    : 'Phase 2: Main — New Learning & Assessment (40 mins)'}
+                </p>
+                <EditableText
+                  value={d.phase2Main}
+                  onChange={(v) => onDayChange(idx, 'phase2Main', v)}
+                  className="mt-0.5 leading-relaxed"
+                  multiline
+                />
+                {isShs && d.learnerActivities && (
+                  <div className="mt-2 border-t border-dashed border-[#D9D3C5] pt-2">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#5A6560]">
+                      Learner Activities
+                    </p>
+                    <EditableText
+                      value={d.learnerActivities}
+                      onChange={(v) => onDayChange(idx, 'learnerActivities', v)}
+                      className="mt-0.5 leading-relaxed"
+                      multiline
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+                  Phase 3: Plenary / Reflection (10 mins)
+                </p>
+                <EditableText
+                  value={d.phase3Reflection}
+                  onChange={(v) => onDayChange(idx, 'phase3Reflection', v)}
+                  className="mt-0.5 leading-relaxed"
+                  multiline
+                />
+                {isShs && d.assessmentCue && (
+                  <p className="mt-1.5 rounded bg-[#EAF2EE] px-2 py-1 text-[11px] font-semibold text-[#132620]">
+                    {d.assessmentCue}
+                  </p>
+                )}
+                <div className="mt-2 border-t border-dashed border-[#D9D3C5] pt-1.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#5A6560]">
+                    Remarks
+                  </span>
+                  <EditableText
+                    value={d.remarks || '__________________________'}
+                    onChange={(v) => onDayChange(idx, 'remarks', v)}
+                    className="text-xs italic text-[#4F5B56]"
+                    multiline
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* DESKTOP & PRINT OFFICIAL 3-PHASE DAILY LESSON MATRIX */}
+      <div className="hidden overflow-x-auto md:block print:block">
         <table className="w-full min-w-[740px] border-collapse border border-[#3B4A44] text-xs sm:text-[13px]">
           <thead>
             <tr className="bg-[#E8E3D8] text-[#132620]">
@@ -718,7 +877,54 @@ function SchemeSheet({ doc, isFreeUser, onMetaChange, onWeekChange }) {
         </p>
       </div>
 
-      <div className="overflow-x-auto">
+      {/* MOBILE STACKED SCHEME WEEK CARDS (Zero horizontal scrolling on phones!) */}
+      <div className="no-print space-y-2.5 md:hidden">
+        {(doc.weeks || []).map((w, idx) => (
+          <div
+            key={idx}
+            className="rounded-xl border border-[#B9B3A5] bg-white p-3 text-xs space-y-1.5"
+          >
+            <div className="flex items-center justify-between border-b border-[#EAE5DA] pb-1.5">
+              <span className="rounded bg-[#E8E3D8] px-2 py-0.5 font-bold text-[#132620]">
+                {w.week}
+              </span>
+              <span className="text-[11px] font-medium text-[#5A6560]">{w.weekEnding}</span>
+            </div>
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+                Strand
+              </span>
+              <EditableText
+                value={w.strand}
+                onChange={(v) => onWeekChange(idx, 'strand', v)}
+                className="font-semibold text-[#132620]"
+              />
+            </div>
+            <div>
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#5A6560]">
+                Sub-Strand / Topic
+              </span>
+              <EditableText
+                value={w.subStrand}
+                onChange={(v) => onWeekChange(idx, 'subStrand', v)}
+              />
+            </div>
+            <div className="flex flex-wrap gap-2 border-t border-[#EAE5DA] pt-1.5 font-mono-code text-[11px] text-[#2F3E38]">
+              <span>Std: {w.contentStandard}</span>
+              <span>·</span>
+              <span>Ind: {w.indicator}</span>
+            </div>
+            {w.resources && (
+              <p className="text-[11px] text-[#4F5B56]">
+                <strong>Resources:</strong> {w.resources}
+              </p>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* DESKTOP & PRINT OFFICIAL 12-WEEK SCHEME TABLE */}
+      <div className="hidden overflow-x-auto md:block print:block">
         <table className="w-full min-w-[760px] border-collapse border border-[#3B4A44] text-xs sm:text-[13px]">
           <thead>
             <tr className="bg-[#E8E3D8] text-[#132620]">

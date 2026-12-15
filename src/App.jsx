@@ -64,7 +64,9 @@ import PricingModal from './components/PricingModal';
 import TeacherProfileModal from './components/TeacherProfileModal';
 import TeacherProfilePage from './components/TeacherProfilePage';
 import SchoolsDirectorySection from './components/SchoolsDirectorySection';
+import MarketShowcaseStrip from './components/MarketShowcaseStrip';
 import MarketplacePage from './components/MarketplacePage';
+import { fetchMarketplaceListings } from './lib/marketplaceSync';
 import AuthModal from './components/AuthModal';
 import AdminDashboard from './components/AdminDashboard';
 import LegalPage from './components/LegalPage';
@@ -143,6 +145,9 @@ export default function App() {
   const [referralCount, setReferralCount] = useState(0);
   const [myTransactions, setMyTransactions] = useState([]);
   const [communityCurriculum, setCommunityCurriculum] = useState([]);
+  const [featuredListings, setFeaturedListings] = useState([]);
+  const [pendingPreviewListing, setPendingPreviewListing] = useState(null);
+  const [autoOpenSellModal, setAutoOpenSellModal] = useState(false);
   const [schoolsDirectory, setSchoolsDirectory] = useState({
     schools: [],
     regionsCount: 0,
@@ -324,16 +329,19 @@ export default function App() {
     };
   }, []);
 
-  // Load shared conflict-free curriculum pool & public Schools Directory on mount
+  // Load shared conflict-free curriculum pool, public Schools Directory & featured Market items on mount
   useEffect(() => {
     let active = true;
-    Promise.all([fetchCommunityCurriculum(), fetchPublicSchoolsDirectory()]).then(
-      ([curriculum, directory]) => {
-        if (!active) return;
-        setCommunityCurriculum(curriculum || []);
-        setSchoolsDirectory(directory);
-      }
-    );
+    Promise.all([
+      fetchCommunityCurriculum(),
+      fetchPublicSchoolsDirectory(),
+      fetchMarketplaceListings(),
+    ]).then(([curriculum, directory, listings]) => {
+      if (!active) return;
+      setCommunityCurriculum(curriculum || []);
+      setSchoolsDirectory(directory);
+      setFeaturedListings(listings || []);
+    });
     return () => {
       active = false;
     };
@@ -1149,7 +1157,13 @@ export default function App() {
                 profile={profile}
                 library={library}
                 initialSellDoc={pendingSellDoc}
+                initialPreviewListing={pendingPreviewListing}
+                autoOpenSell={autoOpenSellModal}
                 onClearInitialSellDoc={() => setPendingSellDoc(null)}
+                onClearInitialPreview={() => {
+                  setPendingPreviewListing(null);
+                  setAutoOpenSellModal(false);
+                }}
                 onOpenAuth={() => setAuthOpen(true)}
                 onOpenDocInEditor={(doc) => {
                   setActiveDoc(doc);
@@ -2251,6 +2265,27 @@ export default function App() {
                   />
                 </div>
               </div>
+            )}
+
+            {/* Featured Staffroom Market Showcase Strip on Homepage */}
+            {activeTab !== 'profile' && activeTab !== 'market' && (
+              <MarketShowcaseStrip
+                listings={featuredListings}
+                onOpenMarket={() => {
+                  setActiveTab('market');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onPreviewListing={(item) => {
+                  setPendingPreviewListing(item);
+                  setActiveTab('market');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onStartSelling={() => {
+                  setAutoOpenSellModal(true);
+                  setActiveTab('market');
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              />
             )}
 
             {/* Ghana Schools & Directorates Showcase (Opt-In Network Directory) */}

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Wallet, CheckCircle2, Smartphone, Building2, Loader2, ShieldCheck } from 'lucide-react';
 import {
   fetchGhanaPayoutChannels,
+  resolveGhanaAccountName,
   registerSellerPaystackSubaccount,
 } from '../lib/marketplaceSync';
 
@@ -22,6 +23,9 @@ export default function SellerPayoutCard({
       ''
   );
   const [busy, setBusy] = useState(false);
+  const [resolving, setResolving] = useState(false);
+  const [resolvedName, setResolvedName] = useState('');
+  const [resolveNote, setResolveNote] = useState('');
   const [editing, setEditing] = useState(!profile.paystackSubaccountCode);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -37,6 +41,38 @@ export default function SellerPayoutCard({
       setEditing(false);
     }
   }, [profile.paystackSubaccountCode]);
+
+  // Auto-resolve real MoMo / Bank account name via Paystack as soon as 10+ digits are entered
+  useEffect(() => {
+    if (!user || !editing) return undefined;
+    const digits = (accountNumber || '').replace(/[^0-9]/g, '');
+    if (digits.length < 10 || !bankCode) {
+      setResolvedName('');
+      setResolveNote('');
+      return undefined;
+    }
+
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setResolving(true);
+      setResolveNote('');
+      const res = await resolveGhanaAccountName({ bankCode, accountNumber: digits });
+      if (cancelled) return;
+      setResolving(false);
+      if (res?.resolved && res.accountName) {
+        setResolvedName(res.accountName);
+        setBusinessName(res.accountName);
+      } else {
+        setResolvedName('');
+        if (res?.message) setResolveNote(res.message);
+      }
+    }, 550);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [accountNumber, bankCode, user?.id, editing]);
 
   const handleConnect = async (e) => {
     e.preventDefault();
@@ -193,10 +229,29 @@ export default function SellerPayoutCard({
               placeholder={payoutType === 'momo' ? 'e.g. 0241234567' : 'Account number'}
               className="lp-input mt-1 text-xs"
             />
+            {resolving && (
+              <p className="mt-1 inline-flex items-center gap-1.5 text-[11px] font-medium text-[var(--lp-muted)]">
+                <Loader2 className="h-3 w-3 animate-spin text-emerald-500" />
+                <span>Checking account name with Paystack...</span>
+              </p>
+            )}
+            {!resolving && resolvedName && (
+              <p className="mt-1.5 inline-flex items-center gap-1.5 rounded-lg bg-emerald-500/15 px-2.5 py-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-300">
+                <CheckCircle2 className="h-3.5 w-3.5" />
+                <span>Verified Account Name: {resolvedName}</span>
+              </p>
+            )}
+            {!resolving && !resolvedName && resolveNote && (
+              <p className="mt-1 text-[11px] text-amber-600 dark:text-amber-400">
+                {resolveNote} — you can still enter your registered name below.
+              </p>
+            )}
           </div>
 
           <div>
-            <label className="lp-label">Store / Account Display Name</label>
+            <label className="lp-label">
+              {resolvedName ? 'Verified Account / Store Name' : 'Account / Store Display Name'}
+            </label>
             <input
               type="text"
               required
