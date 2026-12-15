@@ -1504,6 +1504,10 @@ export default function App() {
                           <div className="no-scrollbar mt-2 flex w-full max-w-full gap-1.5 overflow-x-auto pb-1">
                             {lessonPresets.map((preset, idx) => {
                               const selected = lessonForm.subStrand === preset.subStrand;
+                              const shortLabel = preset.subStrand
+                                .split('(')[0]
+                                .split(',')[0]
+                                .trim();
                               return (
                                 <button
                                   key={idx}
@@ -1516,7 +1520,7 @@ export default function App() {
                                       : 'border-[var(--lp-border)] bg-[var(--lp-subtle)] text-[var(--lp-text)] hover:border-emerald-600'
                                   }`}
                                 >
-                                  {preset.strand}
+                                  {shortLabel || preset.strand}
                                 </button>
                               );
                             })}

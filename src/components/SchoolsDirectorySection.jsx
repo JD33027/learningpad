@@ -137,7 +137,7 @@ export default function SchoolsDirectorySection({
           {visibleSchools.map((s, idx) => (
             <div
               key={`${s.schoolName}-${s.district}-${idx}`}
-              className="flex items-start gap-3 rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-bg)] p-3.5 transition hover:border-emerald-600/50"
+              className="flex min-w-0 items-start gap-3 overflow-hidden rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-bg)] p-3.5 transition hover:border-emerald-600/50"
             >
               {s.schoolCrestUrl ? (
                 <img
@@ -151,7 +151,7 @@ export default function SchoolsDirectorySection({
                 </div>
               )}
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-bold text-[var(--lp-text)]">
+                <p className="line-clamp-2 text-xs font-bold leading-snug text-[var(--lp-text)] sm:text-sm">
                   {s.schoolName}
                 </p>
                 <p className="mt-0.5 flex items-center gap-1 truncate text-[11px] text-[var(--lp-muted)]">

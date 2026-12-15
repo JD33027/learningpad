@@ -155,22 +155,22 @@ export default function AdminDashboard({
     <div className="lp-desk-surface min-h-screen text-[var(--lp-text)]">
       {/* Top Bar */}
       <header className="sticky top-0 z-40 border-b border-[var(--lp-border)] bg-[var(--lp-surface)]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3.5 py-2.5 sm:px-6 sm:py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={onExitAdmin}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--lp-text)] hover:border-emerald-600"
+              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--lp-text)] hover:border-emerald-600 sm:px-3"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Teacher Desk</span>
+              <span className="hidden sm:inline">Teacher Desk</span>
             </button>
-            <div>
-              <span className="lp-serif block text-xl leading-none text-[var(--lp-text)]">
-                LearningPad Founder Console
+            <div className="min-w-0">
+              <span className="lp-serif block truncate text-base leading-tight text-[var(--lp-text)] sm:text-xl">
+                Founder Console
               </span>
-              <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
-                Admin · Revenue &amp; School Grants
+              <span className="block truncate text-[10px] font-bold uppercase tracking-[0.12em] text-emerald-700 dark:text-emerald-400">
+                Admin · Revenue &amp; Approvals
               </span>
             </div>
           </div>
@@ -180,10 +180,10 @@ export default function AdminDashboard({
               type="button"
               onClick={loadData}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--lp-text)] hover:border-emerald-600"
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--lp-text)] hover:border-emerald-600 sm:px-3"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
+              <span className="hidden sm:inline">Refresh</span>
             </button>
           )}
         </div>
@@ -267,21 +267,21 @@ export default function AdminDashboard({
               />
             </div>
 
-            {/* Section Tabs */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="inline-flex rounded-xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-1">
+            {/* Section Tabs (Single-row horizontally scrollable pill bar on mobile!) */}
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-1 sm:w-auto">
                 {[
                   { id: 'teachers', label: `Teachers (${data?.teachers?.length || 0})` },
-                  { id: 'market', label: `Market Queue (${marketData.listings.length})` },
+                  { id: 'market', label: `Market (${marketData.listings.length})` },
                   { id: 'curriculum', label: `Curriculum (${curriculumQueue.length})` },
-                  { id: 'transactions', label: `MoMo & Grants (${data?.transactions?.length || 0})` },
+                  { id: 'transactions', label: `MoMo (${data?.transactions?.length || 0})` },
                   { id: 'documents', label: `Docs (${data?.documents?.length || 0})` },
                 ].map((t) => (
                   <button
                     key={t.id}
                     type="button"
                     onClick={() => setSection(t.id)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${
+                    className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                       section === t.id
                         ? 'bg-emerald-700 text-white'
                         : 'text-[var(--lp-muted)] hover:text-[var(--lp-text)]'

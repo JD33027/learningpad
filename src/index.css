@@ -134,31 +134,33 @@
   color: #94A3B8;
 }
 
-.lp-label {
-  display: block;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--lp-muted);
-}
+@layer components {
+  .lp-label {
+    display: block;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--lp-muted);
+  }
 
-.lp-input {
-  width: 100%;
-  min-width: 0;
-  max-width: 100%;
-  border-radius: 0.65rem;
-  border: 1px solid var(--lp-border);
-  background-color: var(--lp-bg);
-  color: var(--lp-text);
-  padding: 0.6rem 0.8rem;
-  font-size: 0.875rem;
-  outline: none;
-  transition: border-color 150ms ease, box-shadow 150ms ease;
-}
-.lp-input:focus {
-  border-color: #10B981;
-  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+  .lp-input {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    border-radius: 0.65rem;
+    border: 1px solid var(--lp-border);
+    background-color: var(--lp-bg);
+    color: var(--lp-text);
+    padding: 0.6rem 0.8rem;
+    font-size: 0.875rem;
+    outline: none;
+    transition: border-color 150ms ease, box-shadow 150ms ease;
+  }
+  .lp-input:focus {
+    border-color: #10B981;
+    box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
+  }
 }
 
 /* Direct-edit affordance on the paper sheet */
