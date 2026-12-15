@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Building2, MapPin, Users, ArrowRight, Globe2, ShieldCheck } from 'lucide-react';
+import { Building2, MapPin, Users, ArrowRight, Globe2, ShieldCheck, ChevronDown } from 'lucide-react';
 import { GHANA_REGIONS } from '../data/ghanaDistricts';
 
 export default function SchoolsDirectorySection({
@@ -7,6 +7,7 @@ export default function SchoolsDirectorySection({
   onOpenProfile,
 }) {
   const [regionFilter, setRegionFilter] = useState('ALL');
+  const [mobileExpanded, setMobileExpanded] = useState(false);
   const schools = directory?.schools || [];
 
   const activeRegions = useMemo(() => {
@@ -20,7 +21,30 @@ export default function SchoolsDirectorySection({
   }, [schools, regionFilter]);
 
   return (
-    <section className="no-print lp-panel mt-6 overflow-hidden rounded-3xl p-5 sm:p-7">
+    <section className="no-print lp-panel mt-6 overflow-hidden rounded-2xl p-4 sm:rounded-3xl sm:p-7">
+      {/* Compact 1-line Mobile Expander Bar (keeps phone homepage clean & native!) */}
+      <button
+        type="button"
+        onClick={() => setMobileExpanded((prev) => !prev)}
+        className="flex w-full items-center justify-between gap-2 text-left md:hidden"
+      >
+        <div className="min-w-0">
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold text-emerald-700 dark:text-emerald-400">
+            <Globe2 className="h-3.5 w-3.5" />
+            <span>Ghana Schools Network · {schools.length} Listed</span>
+          </span>
+          <p className="mt-0.5 text-[11px] text-[var(--lp-muted)]">
+            {directory.regionsCount || 0}/16 Regions · {directory.districtsCount || 0}/261 MMDAs
+          </p>
+        </div>
+        <ChevronDown
+          className={`h-4 w-4 shrink-0 text-[var(--lp-muted)] transition-transform ${
+            mobileExpanded ? 'rotate-180' : ''
+          }`}
+        />
+      </button>
+
+      <div className={`${mobileExpanded ? 'mt-4 block' : 'hidden'} md:block`}>
       <div className="flex flex-wrap items-start justify-between gap-4 border-b border-[var(--lp-border)] pb-5">
         <div className="max-w-2xl">
           <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
@@ -176,6 +200,7 @@ export default function SchoolsDirectorySection({
           </button>
         </div>
       )}
+      </div>
     </section>
   );
 }

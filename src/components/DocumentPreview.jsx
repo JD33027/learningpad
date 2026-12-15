@@ -10,6 +10,7 @@ import {
   Download,
   PenLine,
   SlidersHorizontal,
+  Store,
 } from 'lucide-react';
 import { downloadDocumentAsDocx } from '../lib/docxExporter';
 import { refineDocument } from '../lib/generatorEngine';
@@ -41,6 +42,7 @@ export default function DocumentPreview({
   onBack,
   onUpgradeClick,
   onDocumentChange,
+  onSellDocument,
 }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadedRecently, setDownloadedRecently] = useState(false);
@@ -160,6 +162,17 @@ export default function DocumentPreview({
               >
                 {showMarkingScheme ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                 <span>{showMarkingScheme ? 'Hide Scheme' : 'Show Scheme'}</span>
+              </button>
+            )}
+
+            {!documentData.isSample && onSellDocument && (
+              <button
+                type="button"
+                onClick={() => onSellDocument(documentData)}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-700 transition hover:bg-amber-500/20 dark:text-amber-300"
+              >
+                <Store className="h-3.5 w-3.5" />
+                <span>Sell (80%)</span>
               </button>
             )}
 

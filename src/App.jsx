@@ -179,6 +179,7 @@ export default function App() {
   const [showLessonDetails, setShowLessonDetails] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [activeDoc, setActiveDoc] = useState(null);
+  const [pendingSellDoc, setPendingSellDoc] = useState(null);
   const [toast, setToast] = useState('');
 
   // Lesson Plan Form State
@@ -679,6 +680,14 @@ export default function App() {
     }
   };
 
+  const handleSellDocument = (doc) => {
+    if (!doc || doc.isSample) return;
+    setActiveDoc(null);
+    setPendingSellDoc(doc);
+    setActiveTab('market');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const openAdminRoute = () => {
     window.history.pushState({}, '', '/admin');
     setLegalRoute('');
@@ -882,7 +891,9 @@ export default function App() {
                 <>
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   <span className="max-w-[78px] truncate sm:max-w-[100px]">
-                    {(profile.teacherName || user.email || 'Teacher').split(' ')[0]}
+                    {profile.teacherName && profile.teacherName !== 'Class Teacher'
+                      ? profile.teacherName.split(' ')[0]
+                      : (user.email || 'Account').split('@')[0]}
                   </span>
                 </>
               ) : (
@@ -947,6 +958,7 @@ export default function App() {
             onBack={() => setActiveDoc(null)}
             onUpgradeClick={() => setPricingOpen(true)}
             onDocumentChange={handleDocumentChange}
+            onSellDocument={handleSellDocument}
           />
         ) : (
           <div className="space-y-6">
@@ -974,8 +986,8 @@ export default function App() {
                   <path d="M 560 320 L 700 180 L 775 255 L 960 70" stroke="#34D399" strokeWidth="1.2" opacity="0.45" />
                 </svg>
 
-                <div className="relative z-10 max-w-3xl space-y-3 sm:space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="relative z-10 space-y-3 sm:space-y-4">
+                  <div className="flex w-full flex-wrap items-center justify-between gap-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 sm:px-3 sm:py-1 sm:text-[11px]">
                         <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
@@ -987,18 +999,19 @@ export default function App() {
                         className="hidden items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 transition hover:bg-white/20 sm:inline-flex"
                       >
                         <School className="h-3 w-3 text-amber-300" />
-                        <span className="max-w-[160px] truncate">{profile.schoolName}</span>
+                        <span className="max-w-[180px] truncate">{profile.schoolName}</span>
                       </button>
                     </div>
                     <button
                       type="button"
                       onClick={() => setPricingOpen(true)}
-                      className="text-[11px] font-semibold text-amber-300 hover:underline"
+                      className="rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-[11px] font-bold text-amber-300 transition hover:bg-amber-400/20"
                     >
                       MoMo packs from GHS 5 →
                     </button>
                   </div>
 
+                  <div className="max-w-3xl space-y-3 sm:space-y-4">
                   <div>
                     <h1 className="lp-display text-xl leading-tight tracking-tight text-white sm:text-4xl">
                       Prepare official lesson notes &amp; exams,{' '}
@@ -1025,7 +1038,7 @@ export default function App() {
                       whileTap={{ scale: 0.97 }}
                       type="submit"
                       disabled={!quickPrompt.trim() || isGenerating}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-amber-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition hover:brightness-105 disabled:opacity-75 sm:rounded-xl sm:px-4 sm:py-2.5"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-amber-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition hover:brightness-105 disabled:opacity-85 sm:rounded-xl sm:px-4 sm:py-2.5"
                     >
                       <span>Draft</span>
                       <CornerDownLeft className="h-3.5 w-3.5" />
@@ -1051,6 +1064,7 @@ export default function App() {
                         {suggestion}
                       </motion.button>
                     ))}
+                  </div>
                   </div>
                 </div>
               </section>
@@ -1134,6 +1148,8 @@ export default function App() {
                 user={user}
                 profile={profile}
                 library={library}
+                initialSellDoc={pendingSellDoc}
+                onClearInitialSellDoc={() => setPendingSellDoc(null)}
                 onOpenAuth={() => setAuthOpen(true)}
                 onOpenDocInEditor={(doc) => {
                   setActiveDoc(doc);
@@ -1257,6 +1273,17 @@ export default function App() {
                               <Download className="h-3.5 w-3.5 text-amber-300" />
                               <span>Word</span>
                             </button>
+                            {!doc.isSample && (
+                              <button
+                                type="button"
+                                onClick={() => handleSellDocument(doc)}
+                                className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-1.5 text-xs font-bold text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
+                                title="List on Staffroom Market and earn 80%"
+                              >
+                                <Store className="h-3.5 w-3.5" />
+                                <span>Sell</span>
+                              </button>
+                            )}
                             <button
                               type="button"
                               onClick={() => handleDeleteFromLibrary(doc.id)}
@@ -1281,6 +1308,36 @@ export default function App() {
                   transition={{ type: 'spring', stiffness: 300, damping: 30 }}
                   className="lp-panel rounded-2xl p-4 sm:p-5"
                 >
+                  {/* Native Mobile Studio Mode Switcher (Lesson · Scheme · Exams) */}
+                  <div className="mb-4 grid grid-cols-3 gap-1 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-1 lg:hidden">
+                    {[
+                      { id: 'lesson', label: 'Lesson Plan', pill: 'bg-emerald-700' },
+                      { id: 'scheme', label: '12-Wk Scheme', pill: 'bg-amber-600' },
+                      { id: 'exam', label: 'Exams & SBA', pill: 'bg-blue-700' },
+                    ].map((m) => {
+                      const active = activeTab === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setActiveTab(m.id)}
+                          className={`relative rounded-lg py-2 text-[11px] font-bold transition-colors ${
+                            active ? 'text-white' : 'text-[var(--lp-muted)]'
+                          }`}
+                        >
+                          {active && (
+                            <motion.span
+                              layoutId="mobileStudioModePill"
+                              transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                              className={`absolute inset-0 rounded-lg shadow-xs ${m.pill}`}
+                            />
+                          )}
+                          <span className="relative z-10">{m.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
                   {/* TAB 1: LESSON PLANNER (3-Tap Focused Flow) */}
                   {activeTab === 'lesson' && (
                     <motion.form
@@ -1424,7 +1481,7 @@ export default function App() {
                         )}
 
                         {lessonPresets.length > 0 && (
-                          <div className="mt-2 flex flex-wrap gap-1.5">
+                          <div className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-1">
                             {lessonPresets.map((preset, idx) => {
                               const selected = lessonForm.subStrand === preset.subStrand;
                               return (
@@ -1432,13 +1489,14 @@ export default function App() {
                                   key={idx}
                                   type="button"
                                   onClick={() => applyPreset(preset)}
-                                  className={`rounded-md border px-2.5 py-1 text-left text-[11px] font-semibold transition ${
+                                  title={`${preset.strand}: ${preset.subStrand}`}
+                                  className={`shrink-0 whitespace-nowrap rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold transition ${
                                     selected
                                       ? 'border-emerald-600 bg-emerald-700 text-white'
                                       : 'border-[var(--lp-border)] bg-[var(--lp-subtle)] text-[var(--lp-text)] hover:border-emerald-600'
                                   }`}
                                 >
-                                  {preset.strand}: {preset.subStrand.split('(')[0].trim()}
+                                  {preset.strand}
                                 </button>
                               );
                             })}
@@ -2295,35 +2353,76 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Mobile Native 5-Tab Bottom App Dock (Compact Native Feel!) */}
+      {/* Native 4-Tab Mobile Bottom App Dock (Spacious & Uncrowded!) */}
       {!activeDoc && (
         <nav
           aria-label="Mobile navigation"
-          className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[var(--lp-border)] bg-[var(--lp-surface)]/95 px-1.5 py-1.5 backdrop-blur-md lg:hidden"
+          className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[var(--lp-border)] bg-[var(--lp-surface)]/95 px-2 py-1.5 backdrop-blur-md lg:hidden"
         >
-          <div className="mx-auto grid max-w-md grid-cols-6 gap-0.5">
-            {navItems.map((item) => {
+          <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+            {[
+              {
+                id: 'studio',
+                label: 'Studio',
+                icon: BookOpen,
+                active: activeTab === 'lesson' || activeTab === 'scheme' || activeTab === 'exam',
+                pillClass:
+                  activeTab === 'scheme'
+                    ? 'bg-amber-600'
+                    : activeTab === 'exam'
+                      ? 'bg-blue-700'
+                      : 'bg-emerald-700',
+                onClick: () => {
+                  if (!['lesson', 'scheme', 'exam'].includes(activeTab)) {
+                    setActiveTab('lesson');
+                  }
+                },
+              },
+              {
+                id: 'market',
+                label: 'Market',
+                icon: Store,
+                active: activeTab === 'market',
+                pillClass: 'bg-amber-600',
+                onClick: () => setActiveTab('market'),
+              },
+              {
+                id: 'library',
+                label: library.length > 0 ? `Library (${library.length})` : 'Library',
+                icon: FolderOpen,
+                active: activeTab === 'library',
+                pillClass: 'bg-slate-800 dark:bg-slate-700',
+                onClick: () => setActiveTab('library'),
+              },
+              {
+                id: 'profile',
+                label: 'Profile',
+                icon: UserCog,
+                active: activeTab === 'profile',
+                pillClass: 'bg-teal-700',
+                onClick: () => setActiveTab('profile'),
+              },
+            ].map((item) => {
               const Icon = item.icon;
-              const active = activeTab === item.id;
               return (
                 <motion.button
                   key={item.id}
                   whileTap={{ scale: 0.93 }}
                   type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-colors ${
-                    active ? 'text-white' : 'text-[var(--lp-muted)]'
+                  onClick={item.onClick}
+                  className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-2 text-[10px] font-bold transition-colors ${
+                    item.active ? 'text-white' : 'text-[var(--lp-muted)]'
                   }`}
                 >
-                  {active && (
+                  {item.active && (
                     <motion.span
                       layoutId="mobileNavPill"
                       transition={{ type: 'spring', stiffness: 400, damping: 32 }}
                       className={`absolute inset-0 rounded-xl ${item.pillClass}`}
                     />
                   )}
-                  <Icon className={`relative z-10 h-4 w-4 ${active ? 'text-white' : ''}`} />
-                  <span className="relative z-10">{item.short}</span>
+                  <Icon className={`relative z-10 h-4 w-4 ${item.active ? 'text-white' : ''}`} />
+                  <span className="relative z-10 truncate">{item.label}</span>
                 </motion.button>
               );
             })}

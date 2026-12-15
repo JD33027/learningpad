@@ -49,6 +49,8 @@ export default function MarketplacePage({
   user,
   profile,
   library = [],
+  initialSellDoc = null,
+  onClearInitialSellDoc,
   onOpenAuth,
   onOpenDocInEditor,
   onProfilePayoutUpdated,
@@ -114,6 +116,32 @@ export default function MarketplacePage({
   useEffect(() => {
     loadMarketData();
   }, [user?.id]);
+
+  // 1-Tap Sell handoff from Library or Document Preview
+  useEffect(() => {
+    if (!initialSellDoc || initialSellDoc.isSample) return;
+    if (!user) {
+      onOpenAuth?.();
+      onToast?.('Sign in first to list your document on Staffroom Market.');
+      onClearInitialSellDoc?.();
+      return;
+    }
+    setSellError('');
+    setSelectedLibDocId(initialSellDoc.id);
+    setLibForm({
+      title:
+        initialSellDoc.docType === 'exam'
+          ? `${initialSellDoc.meta?.className || ''} ${initialSellDoc.meta?.subject || ''} ${initialSellDoc.meta?.term || 'Exam'} + Marking Scheme`.trim()
+          : initialSellDoc.docType === 'scheme'
+            ? `${initialSellDoc.meta?.className || ''} ${initialSellDoc.meta?.subject || ''} ${initialSellDoc.meta?.term || ''} Scheme of Learning`.trim()
+            : `${initialSellDoc.meta?.className || ''} ${initialSellDoc.meta?.subject || ''}: ${initialSellDoc.meta?.topic || 'Lesson Plan'}`.trim(),
+      description: `Official GES/NaCCA formatted ${initialSellDoc.meta?.subject || ''} resource for ${initialSellDoc.meta?.className || ''}. Editable in Microsoft Word (.docx) & PDF.`,
+      priceGHS: initialSellDoc.docType === 'exam' ? 15 : 10,
+    });
+    setSellMode('library');
+    setSellOpen(true);
+    onClearInitialSellDoc?.();
+  }, [initialSellDoc]);
 
   const purchasedIds = useMemo(
     () => new Set((activity.purchases || []).map((p) => p.listing_id)),
