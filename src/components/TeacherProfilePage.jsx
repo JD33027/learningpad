@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import {
   Save,
@@ -13,27 +13,20 @@ import {
   Shield,
   LogOut,
   CheckCircle2,
+  Plus,
+  Users,
+  Sparkles,
+  Globe2,
+  KeyRound,
+  X,
 } from 'lucide-react';
-import { EDUCATION_LEVELS, SUBJECTS_BY_LEVEL } from '../data/ghanaCurriculum';
-
-const GHANA_REGIONS = [
-  'Greater Accra',
-  'Ashanti',
-  'Central',
-  'Eastern',
-  'Western',
-  'Western North',
-  'Volta',
-  'Oti',
-  'Northern',
-  'Savannah',
-  'North East',
-  'Upper East',
-  'Upper West',
-  'Bono',
-  'Bono East',
-  'Ahafo',
-];
+import {
+  EDUCATION_LEVELS,
+  getMergedSubjectsForLevel,
+  slugifyCurriculumKey,
+} from '../data/ghanaCurriculum';
+import { GHANA_REGIONS } from '../data/ghanaDistricts';
+import DistrictCombobox from './DistrictCombobox';
 
 export default function TeacherProfilePage({
   profile,
@@ -43,8 +36,12 @@ export default function TeacherProfilePage({
   referralCode,
   referralCount,
   transactions = [],
+  communityCurriculum = [],
+  schoolColleagues = [],
   isAdmin,
   onSaveProfile,
+  onAddCustomCurriculum,
+  onJoinOrCreateSchoolCode,
   onOpenAuth,
   onOpenPricing,
   onOpenAdmin,
@@ -53,6 +50,21 @@ export default function TeacherProfilePage({
   const [form, setForm] = useState(profile);
   const [savedBanner, setSavedBanner] = useState(false);
   const [copiedRef, setCopiedRef] = useState(false);
+  const [copiedSchoolCode, setCopiedSchoolCode] = useState(false);
+
+  // Custom subject / topic adder state
+  const [customDraft, setCustomDraft] = useState({
+    levelKey: profile.defaultLevel || 'jhs',
+    subjectName: '',
+    strand: '',
+    subStrand: '',
+  });
+  const [customFeedback, setCustomFeedback] = useState('');
+
+  // School Staffroom code join state
+  const [joinCodeInput, setJoinCodeInput] = useState('');
+  const [staffroomBusy, setStaffroomBusy] = useState(false);
+  const [staffroomMsg, setStaffroomMsg] = useState('');
 
   useEffect(() => {
     setForm(profile);
@@ -60,7 +72,18 @@ export default function TeacherProfilePage({
 
   const selectedLevel =
     EDUCATION_LEVELS.find((l) => l.key === form.defaultLevel) || EDUCATION_LEVELS[2];
-  const subjectsForLevel = SUBJECTS_BY_LEVEL[form.defaultLevel] || SUBJECTS_BY_LEVEL.jhs;
+
+  const mergedSubjects = useMemo(
+    () =>
+      getMergedSubjectsForLevel(form.defaultLevel || 'jhs', {
+        teachingSubjects: form.teachingSubjects || [],
+        customSubjects: form.customSubjects || [],
+        communityItems: communityCurriculum,
+      }),
+    [form.defaultLevel, form.teachingSubjects, form.customSubjects, communityCurriculum]
+  );
+
+  const subjectsForLevel = mergedSubjects.all;
 
   const handleCrestUpload = (e) => {
     const file = e.target.files?.[0];
@@ -85,6 +108,130 @@ export default function TeacherProfilePage({
       img.src = reader.result;
     };
     reader.readAsDataURL(file);
+  };
+
+  const toggleTeachingSubject = (subj) => {
+    const current = Array.isArray(form.teachingSubjects) ? form.teachingSubjects : [];
+    const slug = slugifyCurriculumKey(subj);
+    const exists = current.some((s) => slugifyCurriculumKey(s) === slug);
+    const next = exists
+      ? current.filter((s) => slugifyCurriculumKey(s) !== slug)
+      : [...current, subj];
+    setForm((prev) => ({ ...prev, teachingSubjects: next }));
+  };
+
+  const handleAddCustomItem = async () => {
+    const subjectName = (customDraft.subjectName || '').trim();
+    const strand = (customDraft.strand || '').trim();
+    const subStrand = (customDraft.subStrand || '').trim();
+    if (!subjectName) return;
+
+    const entry = {
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      levelKey: customDraft.levelKey || form.defaultLevel || 'jhs',
+      subjectName,
+      strand,
+      subStrand,
+    };
+
+    // Deduplicate against teacher's own custom list by canonical slug
+    const key = `${entry.levelKey}::${slugifyCurriculumKey(entry.subjectName)}::${slugifyCurriculumKey(entry.subStrand)}`;
+    const existing = Array.isArray(form.customSubjects) ? form.customSubjects : [];
+    const alreadyExists = existing.some(
+      (x) =>
+        `${x.levelKey}::${slugifyCurriculumKey(x.subjectName)}::${slugifyCurriculumKey(x.subStrand)}` ===
+        key
+    );
+
+    const nextCustom = alreadyExists ? existing : [entry, ...existing];
+    const currentTeaching = Array.isArray(form.teachingSubjects) ? form.teachingSubjects : [];
+    const nextTeaching = currentTeaching.some(
+      (s) => slugifyCurriculumKey(s) === slugifyCurriculumKey(subjectName)
+    )
+      ? currentTeaching
+      : [...currentTeaching, subjectName];
+
+    const updatedForm = {
+      ...form,
+      customSubjects: nextCustom,
+      teachingSubjects: nextTeaching,
+    };
+
+    setForm(updatedForm);
+    onSaveProfile(updatedForm);
+
+    if (onAddCustomCurriculum) {
+      await onAddCustomCurriculum(entry);
+    }
+
+    setCustomDraft((prev) => ({ ...prev, strand: '', subStrand: '' }));
+    setCustomFeedback(
+      user
+        ? `Added "${subjectName}"${subStrand ? ` (${subStrand})` : ''} to your profile and submitted to the shared Ghana curriculum pool.`
+        : `Added "${subjectName}" to your profile. Sign in so it syncs & helps other teachers too!`
+    );
+    setTimeout(() => setCustomFeedback(''), 4500);
+  };
+
+  const handleRemoveCustomItem = (itemId) => {
+    const nextCustom = (form.customSubjects || []).filter((x) => x.id !== itemId);
+    const updatedForm = { ...form, customSubjects: nextCustom };
+    setForm(updatedForm);
+    onSaveProfile(updatedForm);
+  };
+
+  const handleCreateStaffroom = async () => {
+    if (!user) {
+      onOpenAuth();
+      return;
+    }
+    setStaffroomBusy(true);
+    setStaffroomMsg('');
+    try {
+      // Save latest stationery first so colleagues inherit up-to-date School Name/Crest
+      onSaveProfile(form);
+      const res = await onJoinOrCreateSchoolCode('');
+      if (res?.schoolCode) {
+        setForm((prev) => ({ ...prev, schoolCode: res.schoolCode }));
+        setStaffroomMsg(`School Staffroom Code created: ${res.schoolCode}`);
+      }
+    } catch (err) {
+      setStaffroomMsg(err?.message || 'Could not create School Staffroom code.');
+    } finally {
+      setStaffroomBusy(false);
+    }
+  };
+
+  const handleJoinStaffroom = async () => {
+    const clean = joinCodeInput.trim().toUpperCase();
+    if (!clean) return;
+    if (!user) {
+      onOpenAuth();
+      return;
+    }
+    setStaffroomBusy(true);
+    setStaffroomMsg('');
+    try {
+      const res = await onJoinOrCreateSchoolCode(clean);
+      if (res?.schoolCode) {
+        setForm((prev) => ({
+          ...prev,
+          schoolCode: res.schoolCode,
+          schoolName: res.schoolName || prev.schoolName,
+          region: res.region || prev.region,
+          district: res.district || prev.district,
+          circuit: res.circuit || prev.circuit,
+          headteacherName: res.headteacherName || prev.headteacherName,
+          schoolCrestUrl: res.schoolCrestUrl || prev.schoolCrestUrl,
+        }));
+        setJoinCodeInput('');
+        setStaffroomMsg(`Connected to ${res.schoolName || 'School Staffroom'} (${res.schoolCode})!`);
+      }
+    } catch (err) {
+      setStaffroomMsg(err?.message || 'School code not found.');
+    } finally {
+      setStaffroomBusy(false);
+    }
   };
 
   const handleSubmit = (e) => {
@@ -113,7 +260,7 @@ export default function TeacherProfilePage({
               Teacher Profile &amp; School Stationery
             </h2>
             <p className="mt-0.5 text-xs text-[var(--lp-muted)]">
-              Saved directly to your account — auto-fills every Lesson Plan, Scheme, Exam, and Vetting Box.
+              Saved directly to Supabase — auto-fills every Lesson Plan, Scheme, Exam, and Vetting Box across all your devices.
             </p>
           </div>
           {savedBanner && (
@@ -128,7 +275,7 @@ export default function TeacherProfilePage({
         <div className="space-y-4">
           <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
             <School className="h-4 w-4" />
-            <span>1 · School Stationery &amp; Directorate</span>
+            <span>1 · School Stationery &amp; GES Directorate (All 261 MMDAs)</span>
           </div>
 
           <div className="flex flex-wrap items-center gap-4 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-3.5">
@@ -165,7 +312,7 @@ export default function TeacherProfilePage({
                   <button
                     type="button"
                     onClick={() => setForm((p) => ({ ...p, schoolCrestUrl: '' }))}
-                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-500/10"
+                    className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-red-500 hover:bg-red-500/10"
                   >
                     <Trash2 className="h-3.5 w-3.5" />
                     <span>Remove</span>
@@ -189,7 +336,7 @@ export default function TeacherProfilePage({
             </div>
 
             <div>
-              <label className="lp-label">Region</label>
+              <label className="lp-label">Region (All 16 Regions)</label>
               <select
                 value={form.region || 'Greater Accra'}
                 onChange={(e) => setForm({ ...form, region: e.target.value })}
@@ -204,13 +351,11 @@ export default function TeacherProfilePage({
             </div>
 
             <div>
-              <label className="lp-label">District / Municipal Directorate</label>
-              <input
-                type="text"
+              <label className="lp-label">Metro / Municipal / District (Select or Type)</label>
+              <DistrictCombobox
+                region={form.region || 'Greater Accra'}
                 value={form.district || ''}
-                onChange={(e) => setForm({ ...form, district: e.target.value })}
-                placeholder="e.g. Kumasi Metro Education Directorate"
-                className="lp-input mt-1"
+                onChange={(val) => setForm({ ...form, district: val })}
               />
             </div>
 
@@ -234,6 +379,29 @@ export default function TeacherProfilePage({
                 placeholder="e.g. Mrs. Grace Osei-Bonsu"
                 className="lp-input mt-1"
               />
+            </div>
+
+            {/* Opt-in Public Schools Directory toggle */}
+            <div className="sm:col-span-2">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-3 text-xs">
+                <input
+                  type="checkbox"
+                  checked={form.showSchoolPublicly !== false}
+                  onChange={(e) =>
+                    setForm({ ...form, showSchoolPublicly: e.target.checked })
+                  }
+                  className="mt-0.5 h-4 w-4 accent-emerald-600"
+                />
+                <span>
+                  <span className="inline-flex items-center gap-1 font-bold text-[var(--lp-text)]">
+                    <Globe2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    Show my school in the LearningPad Ghana Schools Directory
+                  </span>
+                  <span className="mt-0.5 block text-[11px] text-[var(--lp-muted)]">
+                    Displays only your School Name, Crest, Region &amp; District to help colleagues verify LearningPad. Your personal name, phone, Staff ID &amp; email are never shown publicly.
+                  </span>
+                </span>
+              </label>
             </div>
           </div>
         </div>
@@ -324,13 +492,18 @@ export default function TeacherProfilePage({
                 value={form.defaultLevel || 'jhs'}
                 onChange={(e) => {
                   const lvl = EDUCATION_LEVELS.find((l) => l.key === e.target.value);
-                  const subjs = SUBJECTS_BY_LEVEL[e.target.value] || [];
+                  const nextMerged = getMergedSubjectsForLevel(e.target.value, {
+                    teachingSubjects: form.teachingSubjects || [],
+                    customSubjects: form.customSubjects || [],
+                    communityItems: communityCurriculum,
+                  });
                   setForm({
                     ...form,
                     defaultLevel: e.target.value,
                     defaultClass: lvl ? lvl.classes[0] : form.defaultClass,
-                    defaultSubject: subjs[0] || form.defaultSubject,
+                    defaultSubject: nextMerged.all[0] || form.defaultSubject,
                   });
+                  setCustomDraft((prev) => ({ ...prev, levelKey: e.target.value }));
                 }}
                 className="lp-input mt-1"
               >
@@ -360,7 +533,7 @@ export default function TeacherProfilePage({
             <div>
               <label className="lp-label">Primary Subject</label>
               <select
-                value={form.defaultSubject || subjectsForLevel[0]}
+                value={form.defaultSubject || subjectsForLevel[0] || ''}
                 onChange={(e) => setForm({ ...form, defaultSubject: e.target.value })}
                 className="lp-input mt-1"
               >
@@ -411,11 +584,167 @@ export default function TeacherProfilePage({
           </div>
         </div>
 
+        {/* Section 4: My Teaching Subjects & Custom Topics (Conflict-Free Curriculum Pool) */}
+        <div className="space-y-4 border-t border-[var(--lp-border)] pt-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+              <Sparkles className="h-4 w-4" />
+              <span>4 · My Teaching Subjects &amp; Custom Topics</span>
+            </div>
+            <span className="rounded-md bg-emerald-500/10 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+              Pinned to top of your dropdowns
+            </span>
+          </div>
+
+          <p className="text-xs text-[var(--lp-muted)]">
+            Tap the subjects you teach so they appear first in your Lesson Plan, Scheme &amp; Exam forms. Need a subject or topic not listed? Add it below — it works immediately for you and helps expand Ghana&apos;s shared curriculum safely without duplicates.
+          </p>
+
+          {/* Selectable Subject Chips for current Default Level */}
+          <div className="flex flex-wrap gap-1.5">
+            {subjectsForLevel.map((subj) => {
+              const pinned = (form.teachingSubjects || []).some(
+                (s) => slugifyCurriculumKey(s) === slugifyCurriculumKey(subj)
+              );
+              return (
+                <button
+                  key={subj}
+                  type="button"
+                  onClick={() => toggleTeachingSubject(subj)}
+                  className={`rounded-lg border px-2.5 py-1 text-xs font-semibold transition ${
+                    pinned
+                      ? 'border-emerald-600 bg-emerald-700 text-white'
+                      : 'border-[var(--lp-border)] bg-[var(--lp-subtle)] text-[var(--lp-muted)] hover:border-emerald-600/60 hover:text-[var(--lp-text)]'
+                  }`}
+                >
+                  {pinned ? '★ ' : '+ '}
+                  {subj}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Add Custom Subject / Strand / Topic Box */}
+          <div className="rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-3.5 space-y-3">
+            <p className="text-xs font-bold text-[var(--lp-text)]">
+              Add a Custom Subject or Topic / Sub-Strand
+            </p>
+            <div className="grid gap-2.5 sm:grid-cols-2">
+              <div>
+                <label className="lp-label">Level</label>
+                <select
+                  value={customDraft.levelKey}
+                  onChange={(e) =>
+                    setCustomDraft({ ...customDraft, levelKey: e.target.value })
+                  }
+                  className="lp-input mt-1 text-xs"
+                >
+                  {EDUCATION_LEVELS.map((l) => (
+                    <option key={l.key} value={l.key}>
+                      {l.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="lp-label">Subject Name</label>
+                <input
+                  type="text"
+                  value={customDraft.subjectName}
+                  onChange={(e) =>
+                    setCustomDraft({ ...customDraft, subjectName: e.target.value })
+                  }
+                  placeholder="e.g. Food & Nutrition, Robotics, Twi"
+                  className="lp-input mt-1 text-xs"
+                />
+              </div>
+              <div>
+                <label className="lp-label">Strand (Optional)</label>
+                <input
+                  type="text"
+                  value={customDraft.strand}
+                  onChange={(e) =>
+                    setCustomDraft({ ...customDraft, strand: e.target.value })
+                  }
+                  placeholder="e.g. Meal Planning"
+                  className="lp-input mt-1 text-xs"
+                />
+              </div>
+              <div>
+                <label className="lp-label">Topic / Sub-Strand (Optional)</label>
+                <input
+                  type="text"
+                  value={customDraft.subStrand}
+                  onChange={(e) =>
+                    setCustomDraft({ ...customDraft, subStrand: e.target.value })
+                  }
+                  placeholder="e.g. Balanced Diets for Adolescents"
+                  className="lp-input mt-1 text-xs"
+                />
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <p className="text-[11px] text-[var(--lp-muted)]">
+                Auto-deduplicated by canonical name so there are zero conflicts across teachers.
+              </p>
+              <button
+                type="button"
+                onClick={handleAddCustomItem}
+                disabled={!customDraft.subjectName.trim()}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white transition hover:bg-emerald-600 disabled:opacity-50"
+              >
+                <Plus className="h-3.5 w-3.5" />
+                <span>Add to My Subjects &amp; Topics</span>
+              </button>
+            </div>
+
+            {customFeedback && (
+              <p className="rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                {customFeedback}
+              </p>
+            )}
+
+            {/* Teacher's Saved Custom Subjects & Topics List */}
+            {(form.customSubjects || []).length > 0 && (
+              <div className="space-y-1.5 border-t border-[var(--lp-border)] pt-2.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--lp-muted)]">
+                  Your Saved Custom Entries ({form.customSubjects.length})
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {form.customSubjects.map((item) => (
+                    <span
+                      key={item.id}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-surface)] px-2.5 py-1 text-[11px] text-[var(--lp-text)]"
+                    >
+                      <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
+                        {item.levelKey}
+                      </span>
+                      <span className="font-bold">{item.subjectName}</span>
+                      {item.subStrand && (
+                        <span className="text-[var(--lp-muted)]">· {item.subStrand}</span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCustomItem(item.id)}
+                        aria-label={`Remove ${item.subjectName}`}
+                        className="ml-0.5 text-[var(--lp-muted)] hover:text-red-500"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+
         <div className="flex justify-end border-t border-[var(--lp-border)] pt-4">
           <motion.button
             whileTap={{ scale: 0.98 }}
             type="submit"
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800"
+            className="inline-flex items-center gap-2 rounded-xl bg-emerald-700 px-6 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-600"
           >
             <Save className="h-4 w-4" />
             <span>Save Profile &amp; Stationery</span>
@@ -423,7 +752,7 @@ export default function TeacherProfilePage({
         </div>
       </form>
 
-      {/* RIGHT: Account Status, Credits, Referral Hub & MoMo History */}
+      {/* RIGHT: Account Status, School Staffroom & Colleagues, Referral Hub & MoMo History */}
       <div className="space-y-4">
         <div className="lp-panel rounded-2xl p-5">
           <div className="flex items-center justify-between">
@@ -456,7 +785,7 @@ export default function TeacherProfilePage({
             <button
               type="button"
               onClick={onOpenPricing}
-              className="w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-800"
+              className="w-full rounded-xl bg-emerald-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-emerald-600"
             >
               Top Up via MoMo (from GHS 5)
             </button>
@@ -483,7 +812,7 @@ export default function TeacherProfilePage({
                 <button
                   type="button"
                   onClick={onSignOut}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--lp-border)] px-4 py-2 text-xs font-semibold text-[var(--lp-muted)] hover:border-red-400 hover:text-red-600"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-[var(--lp-border)] px-4 py-2 text-xs font-semibold text-[var(--lp-muted)] hover:border-red-400 hover:text-red-500"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Sign Out</span>
@@ -491,6 +820,104 @@ export default function TeacherProfilePage({
               </>
             )}
           </div>
+        </div>
+
+        {/* School Staffroom & Colleagues Connect Card */}
+        <div className="lp-panel rounded-2xl p-5">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
+            <Users className="h-4 w-4" />
+            <span>School Staffroom</span>
+          </div>
+          <p className="mt-1.5 text-xs text-[var(--lp-muted)]">
+            Connect colleagues at your school with one 6-character code so everyone shares the exact same School Crest, District &amp; Headteacher vetting header.
+          </p>
+
+          {form.schoolCode ? (
+            <div className="mt-3 space-y-2.5">
+              <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                    Your School Code
+                  </p>
+                  <p className="font-mono-code text-lg font-extrabold tracking-widest text-[var(--lp-text)]">
+                    {form.schoolCode}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(form.schoolCode);
+                    setCopiedSchoolCode(true);
+                    setTimeout(() => setCopiedSchoolCode(false), 2000);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-surface)] px-2.5 py-1.5 text-xs font-bold text-[var(--lp-text)]"
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>{copiedSchoolCode ? 'Copied' : 'Copy'}</span>
+                </button>
+              </div>
+
+              {schoolColleagues.length > 0 && (
+                <div className="space-y-1.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--lp-muted)]">
+                    Connected Colleagues ({schoolColleagues.length})
+                  </p>
+                  <div className="divide-y divide-[var(--lp-border)] rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-3">
+                    {schoolColleagues.map((c, idx) => (
+                      <div key={idx} className="flex items-center justify-between py-2 text-xs">
+                        <span className="font-semibold text-[var(--lp-text)]">
+                          {[c.title, c.fullName].filter(Boolean).join(' ')}
+                          {c.isMe ? ' (You)' : ''}
+                        </span>
+                        <span className="text-[10px] text-[var(--lp-muted)]">
+                          {c.defaultSubject || c.defaultClass}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              disabled={staffroomBusy}
+              onClick={handleCreateStaffroom}
+              className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-600 disabled:opacity-60"
+            >
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>{staffroomBusy ? 'Setting up...' : 'Generate School Staffroom Code'}</span>
+            </button>
+          )}
+
+          {/* Join Another School Staffroom by Code */}
+          <div className="mt-3 border-t border-[var(--lp-border)] pt-3">
+            <label className="lp-label">Have a colleague&apos;s school code?</label>
+            <div className="mt-1.5 flex gap-2">
+              <input
+                type="text"
+                maxLength={8}
+                value={joinCodeInput}
+                onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
+                placeholder="e.g. A7F3B9"
+                className="lp-input font-mono-code text-xs uppercase"
+              />
+              <button
+                type="button"
+                disabled={staffroomBusy || !joinCodeInput.trim()}
+                onClick={handleJoinStaffroom}
+                className="shrink-0 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-surface)] px-3.5 text-xs font-bold text-[var(--lp-text)] hover:border-emerald-600 disabled:opacity-50"
+              >
+                Join
+              </button>
+            </div>
+          </div>
+
+          {staffroomMsg && (
+            <p className="mt-2.5 rounded-lg border border-blue-500/30 bg-blue-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-blue-700 dark:text-blue-300">
+              {staffroomMsg}
+            </p>
+          )}
         </div>
 
         {/* Referral Invite Card */}
@@ -525,7 +952,11 @@ export default function TeacherProfilePage({
                   type="button"
                   onClick={() => {
                     const msg = `I use LearningPad GH to prepare GES/NaCCA Lesson Plans, Schemes & Exams in Microsoft Word (.docx) in seconds. Join with my link for bonus free credits: ${inviteUrl}`;
-                    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+                    window.open(
+                      `https://wa.me/?text=${encodeURIComponent(msg)}`,
+                      '_blank',
+                      'noopener,noreferrer'
+                    );
                   }}
                   className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-emerald-700 py-2 text-xs font-bold text-white"
                 >

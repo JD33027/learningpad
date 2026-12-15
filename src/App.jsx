@@ -31,6 +31,8 @@ import {
   SUBJECTS_BY_LEVEL,
   NACCA_STRAND_PRESETS,
   CORE_COMPETENCIES,
+  getMergedSubjectsForLevel,
+  getMergedPresetsForSubject,
 } from './data/ghanaCurriculum';
 import {
   generateDocument,
@@ -49,12 +51,18 @@ import {
   deleteDocumentCloud,
   recordMoMoTransactionCloud,
   signOutTeacher,
+  fetchCommunityCurriculum,
+  submitCommunityCurriculumItem,
+  fetchPublicSchoolsDirectory,
+  joinOrCreateSchoolStaffroom,
+  fetchSchoolColleagues,
 } from './lib/teacherSync';
 import DocumentPreview from './components/DocumentPreview';
 import LivePaperBlueprint from './components/LivePaperBlueprint';
 import PricingModal from './components/PricingModal';
 import TeacherProfileModal from './components/TeacherProfileModal';
 import TeacherProfilePage from './components/TeacherProfilePage';
+import SchoolsDirectorySection from './components/SchoolsDirectorySection';
 import AuthModal from './components/AuthModal';
 import AdminDashboard from './components/AdminDashboard';
 import LegalPage from './components/LegalPage';
@@ -84,6 +92,10 @@ const DEFAULT_PROFILE = {
   classSize: '42',
   academicYear: '2026 / 2027',
   currentTerm: 'Term 1',
+  showSchoolPublicly: true,
+  schoolCode: '',
+  teachingSubjects: [],
+  customSubjects: [],
   email: '',
 };
 
@@ -122,6 +134,14 @@ export default function App() {
   const [referralCode, setReferralCode] = useState('');
   const [referralCount, setReferralCount] = useState(0);
   const [myTransactions, setMyTransactions] = useState([]);
+  const [communityCurriculum, setCommunityCurriculum] = useState([]);
+  const [schoolsDirectory, setSchoolsDirectory] = useState({
+    schools: [],
+    regionsCount: 0,
+    districtsCount: 0,
+    teachersCount: 0,
+  });
+  const [schoolColleagues, setSchoolColleagues] = useState([]);
   const [pendingRefBanner, setPendingRefBanner] = useState('');
   const [theme, setTheme] = useState(() => {
     try {
@@ -295,6 +315,36 @@ export default function App() {
     };
   }, []);
 
+  // Load shared conflict-free curriculum pool & public Schools Directory on mount
+  useEffect(() => {
+    let active = true;
+    Promise.all([fetchCommunityCurriculum(), fetchPublicSchoolsDirectory()]).then(
+      ([curriculum, directory]) => {
+        if (!active) return;
+        setCommunityCurriculum(curriculum || []);
+        setSchoolsDirectory(directory);
+      }
+    );
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // Load connected School Staffroom colleagues whenever user or schoolCode updates
+  useEffect(() => {
+    let active = true;
+    if (!user || !profile.schoolCode) {
+      setSchoolColleagues([]);
+      return undefined;
+    }
+    fetchSchoolColleagues().then((list) => {
+      if (active) setSchoolColleagues(list || []);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, profile.schoolCode]);
+
   const showToast = (msg) => {
     setToast(msg);
     setTimeout(() => setToast(''), 3500);
@@ -315,16 +365,45 @@ export default function App() {
     [examForm.levelKey]
   );
 
+  const curriculumContext = useMemo(
+    () => ({
+      teachingSubjects: profile.teachingSubjects || [],
+      customSubjects: profile.customSubjects || [],
+      communityItems: communityCurriculum,
+    }),
+    [profile.teachingSubjects, profile.customSubjects, communityCurriculum]
+  );
+
+  const lessonSubjectsMerged = useMemo(
+    () => getMergedSubjectsForLevel(lessonForm.levelKey, curriculumContext),
+    [lessonForm.levelKey, curriculumContext]
+  );
+
+  const schemeSubjectsMerged = useMemo(
+    () => getMergedSubjectsForLevel(schemeForm.levelKey, curriculumContext),
+    [schemeForm.levelKey, curriculumContext]
+  );
+
+  const examSubjectsMerged = useMemo(
+    () => getMergedSubjectsForLevel(examForm.levelKey, curriculumContext),
+    [examForm.levelKey, curriculumContext]
+  );
+
   const lessonPresets = useMemo(
-    () => NACCA_STRAND_PRESETS[lessonForm.subject] || [],
-    [lessonForm.subject]
+    () => getMergedPresetsForSubject(lessonForm.subject, lessonForm.levelKey, curriculumContext),
+    [lessonForm.subject, lessonForm.levelKey, curriculumContext]
+  );
+
+  const examPresets = useMemo(
+    () => getMergedPresetsForSubject(examForm.subject, examForm.levelKey, curriculumContext),
+    [examForm.subject, examForm.levelKey, curriculumContext]
   );
 
   const handleLevelChange = (setter, newLevelKey) => {
     const lvl = EDUCATION_LEVELS.find((l) => l.key === newLevelKey) || EDUCATION_LEVELS[2];
-    const subjects = SUBJECTS_BY_LEVEL[newLevelKey] || SUBJECTS_BY_LEVEL.jhs;
-    const firstSubject = subjects[0];
-    const presets = NACCA_STRAND_PRESETS[firstSubject] || [];
+    const merged = getMergedSubjectsForLevel(newLevelKey, curriculumContext);
+    const firstSubject = merged.all[0] || (SUBJECTS_BY_LEVEL[newLevelKey] || SUBJECTS_BY_LEVEL.jhs)[0];
+    const presets = getMergedPresetsForSubject(firstSubject, newLevelKey, curriculumContext);
     const firstPreset = presets[0];
 
     setter((prev) => ({
@@ -351,7 +430,7 @@ export default function App() {
   };
 
   const handleExamSubjectChange = (newSubject) => {
-    const presets = NACCA_STRAND_PRESETS[newSubject] || [];
+    const presets = getMergedPresetsForSubject(newSubject, examForm.levelKey, curriculumContext);
     setExamForm((prev) => ({
       ...prev,
       subject: newSubject,
@@ -374,7 +453,11 @@ export default function App() {
   };
 
   const handleLessonSubjectChange = (newSubject) => {
-    const firstPreset = (NACCA_STRAND_PRESETS[newSubject] || [])[0];
+    const firstPreset = getMergedPresetsForSubject(
+      newSubject,
+      lessonForm.levelKey,
+      curriculumContext
+    )[0];
     setLessonForm((prev) => ({
       ...prev,
       subject: newSubject,
@@ -454,6 +537,21 @@ export default function App() {
           docWithId.cloudId = cloudId;
         }
         syncTeacherCreditsCloud(user, nextCredits, hasPaid);
+
+        // Silently contribute custom subjects/topics into the conflict-free community pool
+        const subj = (payload.subject || '').trim();
+        const lvlKey = payload.levelKey || 'jhs';
+        const officialForLvl = SUBJECTS_BY_LEVEL[lvlKey] || [];
+        const isCustomSubj = subj && !officialForLvl.includes(subj);
+        const topicVal = (payload.subStrand || payload.topic || '').trim();
+        if (isCustomSubj || (docType === 'lesson_plan' && subj && topicVal)) {
+          submitCommunityCurriculumItem({
+            levelKey: lvlKey,
+            subjectName: subj,
+            strand: (payload.strand || '').trim(),
+            subStrand: isCustomSubj && !topicVal ? '' : topicVal,
+          });
+        }
       }
 
       setLibrary((prev) => [docWithId, ...prev].slice(0, 40));
@@ -903,7 +1001,7 @@ export default function App() {
                       whileTap={{ scale: 0.97 }}
                       type="submit"
                       disabled={!quickPrompt.trim() || isGenerating}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-xs transition hover:brightness-105 disabled:opacity-45 sm:rounded-xl sm:px-4 sm:py-2.5"
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-400 to-amber-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-sm transition hover:brightness-105 disabled:opacity-75 sm:rounded-xl sm:px-4 sm:py-2.5"
                     >
                       <span>Draft</span>
                       <CornerDownLeft className="h-3.5 w-3.5" />
@@ -944,11 +1042,50 @@ export default function App() {
                 referralCode={referralCode}
                 referralCount={referralCount}
                 transactions={myTransactions}
+                communityCurriculum={communityCurriculum}
+                schoolColleagues={schoolColleagues}
                 isAdmin={isAdmin}
-                onSaveProfile={(updated) => {
+                onSaveProfile={async (updated) => {
                   setProfile(updated);
-                  if (user) saveTeacherProfileCloud(user, updated);
+                  if (user) {
+                    await saveTeacherProfileCloud(user, updated);
+                    const freshDir = await fetchPublicSchoolsDirectory();
+                    setSchoolsDirectory(freshDir);
+                  }
                   showToast('Teacher profile & school stationery saved.');
+                }}
+                onAddCustomCurriculum={async (entry) => {
+                  if (!user) return;
+                  await submitCommunityCurriculumItem({
+                    levelKey: entry.levelKey,
+                    subjectName: entry.subjectName,
+                    strand: entry.strand,
+                    subStrand: entry.subStrand,
+                  });
+                  const freshCurriculum = await fetchCommunityCurriculum();
+                  setCommunityCurriculum(freshCurriculum || []);
+                }}
+                onJoinOrCreateSchoolCode={async (code) => {
+                  const res = await joinOrCreateSchoolStaffroom(code);
+                  if (res?.schoolCode) {
+                    setProfile((prev) => ({
+                      ...prev,
+                      schoolCode: res.schoolCode,
+                      schoolName: res.schoolName || prev.schoolName,
+                      region: res.region || prev.region,
+                      district: res.district || prev.district,
+                      circuit: res.circuit || prev.circuit,
+                      headteacherName: res.headteacherName || prev.headteacherName,
+                      schoolCrestUrl: res.schoolCrestUrl || prev.schoolCrestUrl,
+                    }));
+                    const [colleagues, freshDir] = await Promise.all([
+                      fetchSchoolColleagues(),
+                      fetchPublicSchoolsDirectory(),
+                    ]);
+                    setSchoolColleagues(colleagues || []);
+                    setSchoolsDirectory(freshDir);
+                  }
+                  return res;
                 }}
                 onOpenAuth={() => setAuthOpen(true)}
                 onOpenPricing={() => setPricingOpen(true)}
@@ -960,6 +1097,7 @@ export default function App() {
                   setReferralCode('');
                   setReferralCount(0);
                   setMyTransactions([]);
+                  setSchoolColleagues([]);
                   showToast('Signed out of your LearningPad account.');
                 }}
               />
@@ -1170,9 +1308,7 @@ export default function App() {
                         <select
                           value={
                             customLessonSubjectMode ||
-                            !(SUBJECTS_BY_LEVEL[lessonForm.levelKey] || []).includes(
-                              lessonForm.subject
-                            )
+                            !lessonSubjectsMerged.all.includes(lessonForm.subject)
                               ? '__custom__'
                               : lessonForm.subject
                           }
@@ -1192,18 +1328,36 @@ export default function App() {
                           }}
                           className="lp-input mt-1.5 w-full rounded-lg px-3 py-2.5 text-sm font-medium"
                         >
-                          {(SUBJECTS_BY_LEVEL[lessonForm.levelKey] || []).map((subj) => (
-                            <option key={subj} value={subj}>
-                              {subj}
-                            </option>
-                          ))}
+                          {lessonSubjectsMerged.pinned.length > 0 && (
+                            <optgroup label="★ My Teaching Subjects">
+                              {lessonSubjectsMerged.pinned.map((subj) => (
+                                <option key={`p-${subj}`} value={subj}>
+                                  {subj}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          <optgroup label="Official GES / NaCCA Subjects">
+                            {lessonSubjectsMerged.official.map((subj) => (
+                              <option key={`o-${subj}`} value={subj}>
+                                {subj}
+                              </option>
+                            ))}
+                          </optgroup>
+                          {lessonSubjectsMerged.community.length > 0 && (
+                            <optgroup label="Custom & Community Verified">
+                              {lessonSubjectsMerged.community.map((subj) => (
+                                <option key={`c-${subj}`} value={subj}>
+                                  {subj}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
                           <option value="__custom__">Other / Type Any Subject...</option>
                         </select>
 
                         {(customLessonSubjectMode ||
-                          !(SUBJECTS_BY_LEVEL[lessonForm.levelKey] || []).includes(
-                            lessonForm.subject
-                          )) && (
+                          !lessonSubjectsMerged.all.includes(lessonForm.subject)) && (
                           <input
                             type="text"
                             required
@@ -1470,7 +1624,11 @@ export default function App() {
                       transition={{ duration: 0.22 }}
                       onSubmit={(e) => {
                         e.preventDefault();
-                        const strandList = NACCA_STRAND_PRESETS[schemeForm.subject] || [];
+                        const strandList = getMergedPresetsForSubject(
+                          schemeForm.subject,
+                          schemeForm.levelKey,
+                          curriculumContext
+                        );
                         runGeneration('scheme', { ...schemeForm, strandList });
                       }}
                       className="space-y-4"
@@ -1533,9 +1691,7 @@ export default function App() {
                         <select
                           value={
                             customSchemeSubjectMode ||
-                            !(SUBJECTS_BY_LEVEL[schemeForm.levelKey] || []).includes(
-                              schemeForm.subject
-                            )
+                            !schemeSubjectsMerged.all.includes(schemeForm.subject)
                               ? '__custom__'
                               : schemeForm.subject
                           }
@@ -1550,18 +1706,36 @@ export default function App() {
                           }}
                           className="lp-input mt-1.5 w-full rounded-lg px-3 py-2.5 text-sm font-medium"
                         >
-                          {(SUBJECTS_BY_LEVEL[schemeForm.levelKey] || []).map((subj) => (
-                            <option key={subj} value={subj}>
-                              {subj}
-                            </option>
-                          ))}
+                          {schemeSubjectsMerged.pinned.length > 0 && (
+                            <optgroup label="★ My Teaching Subjects">
+                              {schemeSubjectsMerged.pinned.map((subj) => (
+                                <option key={`sp-${subj}`} value={subj}>
+                                  {subj}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                          <optgroup label="Official GES / NaCCA Subjects">
+                            {schemeSubjectsMerged.official.map((subj) => (
+                              <option key={`so-${subj}`} value={subj}>
+                                {subj}
+                              </option>
+                            ))}
+                          </optgroup>
+                          {schemeSubjectsMerged.community.length > 0 && (
+                            <optgroup label="Custom & Community Verified">
+                              {schemeSubjectsMerged.community.map((subj) => (
+                                <option key={`sc-${subj}`} value={subj}>
+                                  {subj}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
                           <option value="__custom__">Other / Type Any Subject...</option>
                         </select>
 
                         {(customSchemeSubjectMode ||
-                          !(SUBJECTS_BY_LEVEL[schemeForm.levelKey] || []).includes(
-                            schemeForm.subject
-                          )) && (
+                          !schemeSubjectsMerged.all.includes(schemeForm.subject)) && (
                           <input
                             type="text"
                             required
@@ -1730,9 +1904,7 @@ export default function App() {
                           <select
                             value={
                               customExamSubjectMode ||
-                              !(SUBJECTS_BY_LEVEL[examForm.levelKey] || []).includes(
-                                examForm.subject
-                              )
+                              !examSubjectsMerged.all.includes(examForm.subject)
                                 ? '__custom__'
                                 : examForm.subject
                             }
@@ -1747,19 +1919,37 @@ export default function App() {
                             }}
                             className="lp-input w-full rounded-lg px-2.5 py-2.5 text-sm font-medium"
                           >
-                            {(SUBJECTS_BY_LEVEL[examForm.levelKey] || []).map((subj) => (
-                              <option key={subj} value={subj}>
-                                {subj}
-                              </option>
-                            ))}
+                            {examSubjectsMerged.pinned.length > 0 && (
+                              <optgroup label="★ My Teaching Subjects">
+                                {examSubjectsMerged.pinned.map((subj) => (
+                                  <option key={`ep-${subj}`} value={subj}>
+                                    {subj}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
+                            <optgroup label="Official GES / NaCCA Subjects">
+                              {examSubjectsMerged.official.map((subj) => (
+                                <option key={`eo-${subj}`} value={subj}>
+                                  {subj}
+                                </option>
+                              ))}
+                            </optgroup>
+                            {examSubjectsMerged.community.length > 0 && (
+                              <optgroup label="Custom & Community Verified">
+                                {examSubjectsMerged.community.map((subj) => (
+                                  <option key={`ec-${subj}`} value={subj}>
+                                    {subj}
+                                  </option>
+                                ))}
+                              </optgroup>
+                            )}
                             <option value="__custom__">Other / Type Any Subject...</option>
                           </select>
                         </div>
 
                         {(customExamSubjectMode ||
-                          !(SUBJECTS_BY_LEVEL[examForm.levelKey] || []).includes(
-                            examForm.subject
-                          )) && (
+                          !examSubjectsMerged.all.includes(examForm.subject)) && (
                           <input
                             type="text"
                             required
@@ -1778,11 +1968,11 @@ export default function App() {
                           <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--lp-muted)]">
                             2 · Topics You Taught This Term
                           </label>
-                          {(NACCA_STRAND_PRESETS[examForm.subject] || []).length > 0 && (
+                          {examPresets.length > 0 && (
                             <button
                               type="button"
                               onClick={() => {
-                                const list = NACCA_STRAND_PRESETS[examForm.subject]
+                                const list = examPresets
                                   .map((p) => p.subStrand)
                                   .join('; ');
                                 setExamForm((prev) => ({ ...prev, topics: list }));
@@ -1797,9 +1987,9 @@ export default function App() {
                           All exam questions &amp; marking schemes will be set strictly from the topics below.
                         </p>
 
-                        {(NACCA_STRAND_PRESETS[examForm.subject] || []).length > 0 && (
+                        {examPresets.length > 0 && (
                           <div className="mt-2 flex flex-wrap gap-1.5">
-                            {NACCA_STRAND_PRESETS[examForm.subject].map((p, idx) => {
+                            {examPresets.map((p, idx) => {
                               const included = (examForm.topics || '')
                                 .toLowerCase()
                                 .includes(p.subStrand.toLowerCase());
@@ -1950,6 +2140,14 @@ export default function App() {
                   />
                 </div>
               </div>
+            )}
+
+            {/* Ghana Schools & Directorates Showcase (Opt-In Network Directory) */}
+            {activeTab !== 'profile' && (
+              <SchoolsDirectorySection
+                directory={schoolsDirectory}
+                onOpenProfile={() => setActiveTab('profile')}
+              />
             )}
 
             {/* Visual Product Showcase Strip (Hidden on compact mobile for native app feel; shown on tablet/desktop!) */}

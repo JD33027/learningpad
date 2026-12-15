@@ -105,6 +105,17 @@ export async function loadTeacherCloudState(user, localFallback) {
       class_size: Math.min(250, Math.max(5, Number(localFallback.profile.classSize) || 40)),
       academic_year: localFallback.profile.academicYear || '2026 / 2027',
       current_term: localFallback.profile.currentTerm || 'Term 1',
+      show_school_publicly:
+        localFallback.profile.showSchoolPublicly !== undefined
+          ? Boolean(localFallback.profile.showSchoolPublicly)
+          : true,
+      school_code: localFallback.profile.schoolCode || '',
+      teaching_subjects: Array.isArray(localFallback.profile.teachingSubjects)
+        ? localFallback.profile.teachingSubjects
+        : [],
+      custom_subjects: Array.isArray(localFallback.profile.customSubjects)
+        ? localFallback.profile.customSubjects
+        : [],
       credits_balance: Math.max(2, Number(localFallback.credits) || 2),
       is_paid_member: Boolean(localFallback.hasPaid),
     };
@@ -198,6 +209,17 @@ export async function loadTeacherCloudState(user, localFallback) {
       classSize: String(profileRow.class_size || 40),
       academicYear: profileRow.academic_year || '2026 / 2027',
       currentTerm: profileRow.current_term || 'Term 1',
+      showSchoolPublicly:
+        profileRow.show_school_publicly !== undefined
+          ? Boolean(profileRow.show_school_publicly)
+          : true,
+      schoolCode: profileRow.school_code || '',
+      teachingSubjects: Array.isArray(profileRow.teaching_subjects)
+        ? profileRow.teaching_subjects
+        : [],
+      customSubjects: Array.isArray(profileRow.custom_subjects)
+        ? profileRow.custom_subjects
+        : [],
       email: user.email || profileRow.email || localFallback.profile.email || '',
     },
     credits: Number(profileRow.credits_balance ?? 2),
@@ -232,6 +254,11 @@ export async function saveTeacherProfileCloud(user, profile) {
       class_size: Math.min(250, Math.max(5, Number(profile.classSize) || 40)),
       academic_year: profile.academicYear || '2026 / 2027',
       current_term: profile.currentTerm || 'Term 1',
+      show_school_publicly:
+        profile.showSchoolPublicly !== undefined ? Boolean(profile.showSchoolPublicly) : true,
+      school_code: profile.schoolCode || '',
+      teaching_subjects: Array.isArray(profile.teachingSubjects) ? profile.teachingSubjects : [],
+      custom_subjects: Array.isArray(profile.customSubjects) ? profile.customSubjects : [],
     })
     .eq('user_id', user.id);
 }
@@ -368,6 +395,109 @@ export async function adminGrantTeacherCredits({ targetUserId, creditsToAdd, mar
     credits_to_add: Number(creditsToAdd),
     mark_paid: Boolean(markPaid),
     plan_label: planLabel || 'school-pack-grant',
+  });
+  if (error) throw error;
+  return data;
+}
+
+/* ============ COMMUNITY CURRICULUM & SCHOOLS NETWORK HELPERS ============ */
+
+export async function fetchCommunityCurriculum() {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data, error } = await supabase
+    .from('community_curriculum')
+    .select('id, level_key, subject_name, subject_slug, strand, sub_strand, topic_slug, status, usage_count, created_at')
+    .in('status', ['approved', 'community_verified'])
+    .order('usage_count', { ascending: false })
+    .limit(500);
+  if (error) {
+    console.warn('Could not load community curriculum:', error.message);
+    return [];
+  }
+  return data || [];
+}
+
+export async function submitCommunityCurriculumItem({
+  levelKey,
+  subjectName,
+  strand = '',
+  subStrand = '',
+}) {
+  if (!isSupabaseConfigured || !supabase) return null;
+  const { data, error } = await supabase.rpc('submit_curriculum_item', {
+    p_level_key: levelKey,
+    p_subject_name: subjectName,
+    p_strand: strand,
+    p_sub_strand: subStrand,
+  });
+  if (error) {
+    console.warn('Curriculum submission note:', error.message);
+    return null;
+  }
+  return data;
+}
+
+export async function fetchPublicSchoolsDirectory() {
+  if (!isSupabaseConfigured || !supabase) {
+    return { schools: [], regionsCount: 0, districtsCount: 0, teachersCount: 0 };
+  }
+  const { data, error } = await supabase.rpc('get_public_schools_directory');
+  if (error || !data) {
+    return { schools: [], regionsCount: 0, districtsCount: 0, teachersCount: 0 };
+  }
+  return {
+    schools: Array.isArray(data.schools) ? data.schools : [],
+    regionsCount: Number(data.regionsCount || 0),
+    districtsCount: Number(data.districtsCount || 0),
+    teachersCount: Number(data.teachersCount || 0),
+  };
+}
+
+export async function joinOrCreateSchoolStaffroom(code = '') {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Sign in first to connect your School Staffroom.');
+  }
+  const { data, error } = await supabase.rpc('join_or_create_school_staffroom', {
+    p_code: code || null,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function fetchSchoolColleagues() {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data, error } = await supabase.rpc('get_school_colleagues');
+  if (error || !Array.isArray(data)) return [];
+  return data;
+}
+
+export async function adminFetchCurriculumQueue() {
+  if (!isSupabaseConfigured || !supabase) return [];
+  const { data, error } = await supabase
+    .from('community_curriculum')
+    .select('*')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (error) throw error;
+  return data || [];
+}
+
+export async function adminModerateCurriculumItem({
+  itemId,
+  status,
+  subjectName = null,
+  strand = null,
+  subStrand = null,
+}) {
+  if (!isSupabaseConfigured || !supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+  const { data, error } = await supabase.rpc('admin_moderate_curriculum', {
+    p_item_id: itemId,
+    p_status: status,
+    p_subject_name: subjectName,
+    p_strand: strand,
+    p_sub_strand: subStrand,
   });
   if (error) throw error;
   return data;
