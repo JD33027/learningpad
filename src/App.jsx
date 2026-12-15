@@ -788,7 +788,7 @@ export default function App() {
       {/* Main Studio Desk */}
       <main className="mx-auto max-w-6xl px-4 py-5 pb-28 sm:px-6 sm:py-7 lg:pb-12">
         {pendingRefBanner && !user && (
-          <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#C48A2B]/40 bg-[#FBF6EA] px-4 py-2.5 text-xs text-[#6B4710]">
+          <div className="no-print mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-900 dark:text-amber-200">
             <span>
               You were invited by a colleague! Sign in free to automatically unlock{' '}
               <strong>+2 extra welcome credits</strong>.
@@ -796,7 +796,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              className="rounded-md bg-[#132620] px-3 py-1 text-[11px] font-bold text-[#FDFCF9]"
+              className="rounded-lg bg-emerald-700 px-3 py-1 text-[11px] font-bold text-white"
             >
               Claim Bonus
             </button>
@@ -810,9 +810,9 @@ export default function App() {
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: -8, scale: 0.98 }}
               transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-              className="no-print mb-4 flex items-center gap-2 rounded-xl border border-[#1C5D4A]/30 bg-[#EEF5F2] px-4 py-2.5 text-xs font-semibold text-[#132620] shadow-xs sm:text-sm"
+              className="no-print mb-4 flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-900 shadow-xs dark:text-emerald-200 sm:text-sm"
             >
-              <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1C5D4A]" />
+              <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
               <span>{toast}</span>
             </motion.div>
           )}
@@ -828,92 +828,107 @@ export default function App() {
           />
         ) : (
           <div className="space-y-6">
-            {/* De-AI'd Open Architectural Editorial Header (Compact Native App Strip on Mobile!) */}
+            {/* Sleek Deep-Emerald Geometric Hero Card (No photo inside — clean aesthetic geometry, compact on mobile!) */}
             {activeTab !== 'profile' && (
-              <section className="space-y-3 border-b border-[var(--lp-border)] pb-4 lg:pb-6">
-                <div className="grid items-center gap-6 lg:grid-cols-[1.3fr_0.7fr]">
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
+              <section className="relative overflow-hidden rounded-2xl border border-emerald-700/35 bg-gradient-to-br from-[#062C22] via-[#093A2E] to-[#07261E] p-4 text-white shadow-lg sm:rounded-3xl sm:p-7">
+                {/* Refined Architectural Geometric Pattern (SVG) */}
+                <svg
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-0 h-full w-full opacity-25"
+                  viewBox="0 0 960 320"
+                  fill="none"
+                  preserveAspectRatio="xMidYMid slice"
+                >
+                  <defs>
+                    <pattern id="lpGeoGrid" width="48" height="48" patternUnits="userSpaceOnUse">
+                      <path d="M 48 0 L 0 0 0 48" stroke="#34D399" strokeWidth="0.6" opacity="0.28" />
+                    </pattern>
+                  </defs>
+                  <rect width="960" height="320" fill="url(#lpGeoGrid)" />
+                  <circle cx="840" cy="45" r="150" stroke="#F59E0B" strokeWidth="1.3" strokeDasharray="5 7" />
+                  <circle cx="885" cy="280" r="110" stroke="#38BDF8" strokeWidth="1.2" opacity="0.8" />
+                  <polygon points="730,280 790,175 850,280" stroke="#34D399" strokeWidth="1.2" opacity="0.6" />
+                  <rect x="650" y="34" width="46" height="46" rx="10" transform="rotate(15 650 34)" stroke="#F59E0B" strokeWidth="1.2" opacity="0.55" />
+                  <path d="M 560 320 L 700 180 L 775 255 L 960 70" stroke="#34D399" strokeWidth="1.2" opacity="0.45" />
+                </svg>
+
+                <div className="relative z-10 max-w-3xl space-y-3 sm:space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-300 sm:px-3 sm:py-1 sm:text-[11px]">
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
                         Ghana GES · NaCCA · BECE &amp; WASSCE
-                      </p>
+                      </span>
                       <button
                         type="button"
                         onClick={() => setActiveTab('profile')}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--lp-muted)] hover:text-emerald-700 dark:hover:text-emerald-400"
+                        className="hidden items-center gap-1 rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-100 transition hover:bg-white/20 sm:inline-flex"
                       >
-                        <School className="h-3 w-3" />
-                        <span className="max-w-[150px] truncate">{profile.schoolName}</span>
+                        <School className="h-3 w-3 text-amber-300" />
+                        <span className="max-w-[160px] truncate">{profile.schoolName}</span>
                       </button>
                     </div>
-
-                    <div className="hidden sm:block">
-                      <h1 className="lp-display text-3xl leading-[1.1] text-[var(--lp-text)] lg:text-[40px]">
-                        Official lesson notes &amp; exams, formatted for Microsoft Word.
-                      </h1>
-                      <p className="mt-1.5 max-w-xl text-sm text-[var(--lp-muted)]">
-                        Type what you&apos;re teaching or pick your class below. Includes NaCCA codes, diagrams, marking schemes, and Headteacher vetting lines.
-                      </p>
-                    </div>
-
-                    {/* Compact Native Quick-Draft Bar (Always visible on mobile + desktop) */}
-                    <form
-                      onSubmit={handleQuickPromptSubmit}
-                      className="lp-panel flex items-center gap-1.5 rounded-2xl p-1.5 transition focus-within:border-emerald-600"
+                    <button
+                      type="button"
+                      onClick={() => setPricingOpen(true)}
+                      className="text-[11px] font-semibold text-amber-300 hover:underline"
                     >
-                      <input
-                        type="text"
-                        value={quickPrompt}
-                        onChange={(e) => setQuickPrompt(e.target.value)}
-                        placeholder='Quick draft: "B7 Science Week 4" or "SHS 1 Math Exam"'
-                        className="w-full bg-transparent px-3 py-2 text-xs font-medium text-[var(--lp-text)] placeholder:text-[var(--lp-muted)] focus:outline-none sm:text-sm"
-                      />
-                      <motion.button
-                        whileTap={{ scale: 0.97 }}
-                        type="submit"
-                        disabled={!quickPrompt.trim() || isGenerating}
-                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-40 sm:px-4"
-                      >
-                        <span>Draft</span>
-                        <CornerDownLeft className="h-3.5 w-3.5" />
-                      </motion.button>
-                    </form>
-
-                    {/* Desktop-only subtle quick-try prompts (kept out of mobile for clean native density) */}
-                    <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
-                      <span className="text-[11px] font-medium text-[var(--lp-muted)]">Try:</span>
-                      {[
-                        'B7 Science Week 4 Separation of Mixtures',
-                        'SHS 1 Core Math Bearings & Trigonometry Exam',
-                        'JHS 2 Social Studies 12-week Scheme',
-                      ].map((suggestion) => (
-                        <button
-                          key={suggestion}
-                          type="button"
-                          onClick={() => setQuickPrompt(suggestion)}
-                          className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--lp-muted)] transition hover:border-emerald-600/50 hover:text-[var(--lp-text)]"
-                        >
-                          {suggestion}
-                        </button>
-                      ))}
-                    </div>
+                      MoMo packs from GHS 5 →
+                    </button>
                   </div>
 
-                  {/* Clean Un-Badged Editorial Photograph (Desktop only — zero floating stickers!) */}
-                  <div className="hidden lg:block">
-                    <figure className="overflow-hidden rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-surface)] shadow-sm">
-                      <img
-                        src="/images/hero-teacher.jpg"
-                        alt="Ghanaian educator preparing lesson notes at a sunlit desk"
-                        className="h-48 w-full object-cover object-center"
-                      />
-                      <figcaption className="flex items-center justify-between border-t border-[var(--lp-border)] px-3.5 py-2 text-[11px] font-medium text-[var(--lp-muted)]">
-                        <span>KG · Primary · JHS · SHS (2024+)</span>
-                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
-                          Editable Word (.docx) &amp; PDF
-                        </span>
-                      </figcaption>
-                    </figure>
+                  <div>
+                    <h1 className="lp-display text-xl leading-tight tracking-tight text-white sm:text-4xl">
+                      Prepare official lesson notes &amp; exams,{' '}
+                      <span className="text-amber-300">ready to print.</span>
+                    </h1>
+                    <p className="mt-1.5 hidden max-w-2xl text-sm leading-relaxed text-emerald-100/90 sm:block">
+                      Type what you&apos;re teaching or pick your class in 3 taps. Includes NaCCA codes, WAEC vector diagrams, editable Microsoft Word (.docx), and Headteacher vetting blocks.
+                    </p>
+                  </div>
+
+                  {/* Embedded Crisp Quick-Draft Search Bar */}
+                  <form
+                    onSubmit={handleQuickPromptSubmit}
+                    className="flex items-center gap-1.5 rounded-xl border border-white/20 bg-white/95 p-1 shadow-lg transition focus-within:ring-2 focus-within:ring-amber-400/70 dark:border-emerald-500/30 dark:bg-black/85 sm:rounded-2xl sm:p-1.5"
+                  >
+                    <input
+                      type="text"
+                      value={quickPrompt}
+                      onChange={(e) => setQuickPrompt(e.target.value)}
+                      placeholder='Quick draft: "B7 Science Week 4" or "SHS 1 Math Bearings Exam"'
+                      className="w-full bg-transparent px-3 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none dark:text-white dark:placeholder:text-slate-400 sm:text-sm"
+                    />
+                    <motion.button
+                      whileTap={{ scale: 0.97 }}
+                      type="submit"
+                      disabled={!quickPrompt.trim() || isGenerating}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 px-3.5 py-2 text-xs font-extrabold text-slate-950 shadow-xs transition hover:brightness-105 disabled:opacity-45 sm:rounded-xl sm:px-4 sm:py-2.5"
+                    >
+                      <span>Draft</span>
+                      <CornerDownLeft className="h-3.5 w-3.5" />
+                    </motion.button>
+                  </form>
+
+                  {/* Desktop-only Quick-Try Chips */}
+                  <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
+                    <span className="text-[11px] font-semibold text-emerald-200/80">Quick try:</span>
+                    {[
+                      'B7 Science Week 4 Separation of Mixtures',
+                      'SHS 1 Core Math Bearings & Trigonometry Exam',
+                      'JHS 2 Social Studies 12-week Scheme',
+                    ].map((suggestion) => (
+                      <motion.button
+                        key={suggestion}
+                        type="button"
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => setQuickPrompt(suggestion)}
+                        className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-emerald-50 backdrop-blur-xs transition hover:border-amber-300/60 hover:bg-white/20"
+                      >
+                        {suggestion}
+                      </motion.button>
+                    ))}
                   </div>
                 </div>
               </section>
@@ -949,16 +964,16 @@ export default function App() {
                 }}
               />
             ) : activeTab === 'library' ? (
-              <section className="lp-paper rounded-xl p-5 sm:p-7">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E0D5] pb-4">
+              <section className="lp-panel rounded-2xl p-5 sm:p-7">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--lp-border)] pb-4">
                   <div>
-                    <h2 className="lp-serif text-2xl text-[#132620]">Saved Documents</h2>
-                    <p className="text-xs text-[#5A6560]">
+                    <h2 className="lp-serif text-2xl text-[var(--lp-text)]">Saved Documents</h2>
+                    <p className="text-xs text-[var(--lp-muted)]">
                       Re-open, edit directly on the paper, or download Word (.docx) anytime at zero extra credit.
                     </p>
                   </div>
                   {user ? (
-                    <span className="inline-flex items-center gap-1.5 rounded-md bg-[#EEF5F2] px-2.5 py-1 text-[11px] font-semibold text-[#1C5D4A]">
+                    <span className="inline-flex items-center gap-1.5 rounded-md bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                       <Cloud className="h-3.5 w-3.5" />
                       <span>{syncingCloud ? 'Syncing cloud...' : 'Synced to your account'}</span>
                     </span>
@@ -966,9 +981,9 @@ export default function App() {
                     <button
                       type="button"
                       onClick={() => setAuthOpen(true)}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4CEC0] bg-[#FAF8F3] px-3 py-1.5 text-xs font-semibold text-[#132620] hover:border-[#132620]"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--lp-text)] hover:border-emerald-600"
                     >
-                      <Cloud className="h-3.5 w-3.5 text-[#1C5D4A]" />
+                      <Cloud className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                       <span>Sign in to sync across devices</span>
                     </button>
                   )}
@@ -976,21 +991,21 @@ export default function App() {
 
                 {library.length === 0 ? (
                   <div className="py-12 text-center">
-                    <FileText className="mx-auto h-9 w-9 text-[#A7A192]" />
-                    <p className="lp-serif mt-3 text-xl text-[#132620]">Your desk drawer is empty</p>
-                    <p className="mt-1 text-xs text-[#5A6560]">
+                    <FileText className="mx-auto h-9 w-9 text-[var(--lp-muted)]" />
+                    <p className="lp-serif mt-3 text-xl text-[var(--lp-text)]">Your desk drawer is empty</p>
+                    <p className="mt-1 text-xs text-[var(--lp-muted)]">
                       Every Lesson Plan, Scheme, and Exam you draft is stored safely here.
                     </p>
                     <button
                       type="button"
                       onClick={() => setActiveTab('lesson')}
-                      className="mt-4 rounded-lg bg-[#132620] px-4 py-2 text-xs font-bold text-white hover:bg-[#1D3B32]"
+                      className="mt-4 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
                     >
                       Draft Your First Sheet
                     </button>
                   </div>
                 ) : (
-                  <div className="mt-4 divide-y divide-[#EAE5DA]">
+                  <div className="mt-4 divide-y divide-[var(--lp-border)]">
                     {library.map((doc) => {
                       const typeLabel =
                         doc.docType === 'scheme'
@@ -1015,16 +1030,16 @@ export default function App() {
                         >
                           <div className="min-w-0">
                             <div className="flex items-center gap-2 text-[11px] font-semibold">
-                              <span className="text-[#1C5D4A] uppercase tracking-wider">
+                              <span className="uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                                 {typeLabel}
                               </span>
-                              <span className="text-[#B5AEA0]">·</span>
-                              <span className="text-[#5A6560]">{doc.meta.className}</span>
+                              <span className="text-[var(--lp-muted)]">·</span>
+                              <span className="text-[var(--lp-muted)]">{doc.meta.className}</span>
                             </div>
-                            <p className="mt-0.5 truncate text-sm font-bold text-[#132620]">
+                            <p className="mt-0.5 truncate text-sm font-bold text-[var(--lp-text)]">
                               {title}
                             </p>
-                            <p className="text-xs text-[#6B7570]">
+                            <p className="text-xs text-[var(--lp-muted)]">
                               {doc.meta.schoolName} ·{' '}
                               {new Date(doc.createdAt).toLocaleDateString('en-GB', {
                                 day: 'numeric',
@@ -1038,7 +1053,7 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => setActiveDoc(doc)}
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D3C5] bg-white px-3 py-1.5 text-xs font-semibold text-[#132620] hover:bg-[#F4F0E4]"
+                              className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-bg)] px-3 py-1.5 text-xs font-semibold text-[var(--lp-text)] hover:border-emerald-600"
                             >
                               <Eye className="h-3.5 w-3.5" />
                               <span>Open &amp; Edit</span>
@@ -1046,16 +1061,16 @@ export default function App() {
                             <button
                               type="button"
                               onClick={() => downloadDocumentAsDocx(doc, !hasPaid)}
-                              className="inline-flex items-center gap-1.5 rounded-lg bg-[#132620] px-3 py-1.5 text-xs font-bold text-white hover:bg-[#1D3B32]"
+                              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
                             >
-                              <Download className="h-3.5 w-3.5 text-[#E5B869]" />
+                              <Download className="h-3.5 w-3.5 text-amber-300" />
                               <span>Word</span>
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDeleteFromLibrary(doc.id)}
                               aria-label="Delete document"
-                              className="rounded-lg border border-[#E5E0D5] p-1.5 text-[#7A847F] hover:border-red-300 hover:text-red-700"
+                              className="rounded-lg border border-[var(--lp-border)] p-1.5 text-[var(--lp-muted)] hover:border-red-500/50 hover:text-red-500"
                             >
                               <Trash2 className="h-3.5 w-3.5" />
                             </button>
@@ -1091,15 +1106,15 @@ export default function App() {
                       {/* Step 1: Level & Class */}
                       <div>
                         <div className="flex items-center justify-between">
-                          <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                          <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--lp-muted)]">
                             1 · Level &amp; Class
                           </label>
-                          <span className="font-mono-code text-[11px] font-semibold text-[#1C5D4A]">
+                          <span className="font-mono-code text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
                             {currentLessonLevel.key === 'shs' ? 'SHS Planner' : 'GES 3-Phase'}
                           </span>
                         </div>
 
-                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl bg-[#ECE8DE] p-1">
+                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-1">
                           {EDUCATION_LEVELS.map((lvl) => {
                             const active = lessonForm.levelKey === lvl.key;
                             const short =
@@ -1116,14 +1131,14 @@ export default function App() {
                                 type="button"
                                 onClick={() => handleLevelChange(setLessonForm, lvl.key)}
                                 className={`relative rounded-lg py-2 text-xs font-bold transition-colors ${
-                                  active ? 'text-[#132620]' : 'text-[#5A6560] hover:text-[#132620]'
+                                  active ? 'text-white dark:text-white' : 'text-[var(--lp-muted)] hover:text-[var(--lp-text)]'
                                 }`}
                               >
                                 {active && (
                                   <motion.span
                                     layoutId="lessonLevelPill"
                                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                                    className="absolute inset-0 rounded-lg bg-[#FDFCF9] shadow-xs"
+                                    className="absolute inset-0 rounded-lg bg-emerald-700 shadow-xs"
                                   />
                                 )}
                                 <span className="relative z-10">{short}</span>
@@ -1137,7 +1152,7 @@ export default function App() {
                           onChange={(e) =>
                             setLessonForm({ ...lessonForm, className: e.target.value })
                           }
-                          className="mt-2 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm font-medium text-[#132620] focus:border-[#132620] focus:outline-none"
+                          className="lp-input mt-2 w-full rounded-lg px-3 py-2.5 text-sm font-medium"
                         >
                           {currentLessonLevel.classes.map((cls) => (
                             <option key={cls} value={cls}>
@@ -1149,7 +1164,7 @@ export default function App() {
 
                       {/* Step 2: Subject & Quick NaCCA Strands */}
                       <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--lp-muted)]">
                           2 · Subject &amp; NaCCA Strand
                         </label>
                         <select
@@ -1175,7 +1190,7 @@ export default function App() {
                               handleLessonSubjectChange(e.target.value);
                             }
                           }}
-                          className="mt-1.5 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm font-medium text-[#132620] focus:border-[#132620] focus:outline-none"
+                          className="lp-input mt-1.5 w-full rounded-lg px-3 py-2.5 text-sm font-medium"
                         >
                           {(SUBJECTS_BY_LEVEL[lessonForm.levelKey] || []).map((subj) => (
                             <option key={subj} value={subj}>
@@ -1197,7 +1212,7 @@ export default function App() {
                               setLessonForm({ ...lessonForm, subject: e.target.value })
                             }
                             placeholder="Type any subject (e.g. Food & Nutrition, Graphic Design, Music, Twi)"
-                            className="mt-2 w-full rounded-lg border border-[#1C5D4A] bg-[#FFFDF7] px-3 py-2 text-sm text-[#132620] focus:outline-none"
+                            className="lp-input mt-2 w-full rounded-lg border-emerald-600/60 px-3 py-2 text-sm"
                           />
                         )}
 
@@ -1212,8 +1227,8 @@ export default function App() {
                                   onClick={() => applyPreset(preset)}
                                   className={`rounded-md border px-2.5 py-1 text-left text-[11px] font-semibold transition ${
                                     selected
-                                      ? 'border-[#132620] bg-[#132620] text-[#FDFCF9]'
-                                      : 'border-[#D9D3C5] bg-[#FAF8F3] text-[#2F3E38] hover:border-[#132620]'
+                                      ? 'border-emerald-600 bg-emerald-700 text-white'
+                                      : 'border-[var(--lp-border)] bg-[var(--lp-subtle)] text-[var(--lp-text)] hover:border-emerald-600'
                                   }`}
                                 >
                                   {preset.strand}: {preset.subStrand.split('(')[0].trim()}
@@ -1226,7 +1241,7 @@ export default function App() {
 
                       {/* Step 3: Specific Topic */}
                       <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--lp-muted)]">
                           3 · Lesson Topic for the Week
                         </label>
                         <input
@@ -1237,24 +1252,24 @@ export default function App() {
                             setLessonForm({ ...lessonForm, topic: e.target.value })
                           }
                           placeholder="e.g. Separation of Mixtures"
-                          className="mt-1.5 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm text-[#132620] focus:border-[#132620] focus:outline-none"
+                          className="lp-input mt-1.5 w-full rounded-lg px-3 py-2.5 text-sm"
                         />
                       </div>
 
                       {/* Collapsible Schedule & Details Accordion */}
-                      <div className="rounded-lg border border-[#E5E0D5] bg-[#FAF8F3]">
+                      <div className="rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)]">
                         <button
                           type="button"
                           onClick={() => setShowLessonDetails((prev) => !prev)}
-                          className="flex w-full items-center justify-between px-3 py-2.5 text-left text-xs font-semibold text-[#2F3E38]"
+                          className="flex w-full items-center justify-between px-3 py-2.5 text-left text-xs font-semibold text-[var(--lp-text)]"
                         >
                           <span className="inline-flex items-center gap-1.5">
-                            <SlidersHorizontal className="h-3.5 w-3.5 text-[#A66E1E]" />
+                            <SlidersHorizontal className="h-3.5 w-3.5 text-amber-500" />
                             <span>
                               {lessonForm.term} · {lessonForm.weekNumber} · {lessonForm.daysPerWeek} Days
                             </span>
                           </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] text-[#5A6560]">
+                          <span className="inline-flex items-center gap-1 text-[11px] text-[var(--lp-muted)]">
                             <span>{showLessonDetails ? 'Hide' : 'Customize'}</span>
                             {showLessonDetails ? (
                               <ChevronUp className="h-3.5 w-3.5" />
@@ -1274,41 +1289,41 @@ export default function App() {
                               transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
                               className="overflow-hidden"
                             >
-                              <div className="space-y-3 border-t border-[#E5E0D5] p-3 text-xs">
+                              <div className="space-y-3 border-t border-[var(--lp-border)] p-3 text-xs">
                             <div className="grid grid-cols-2 gap-2.5">
                               <div>
-                                <label className="block font-semibold text-[#5A6560]">Strand</label>
+                                <label className="block font-semibold text-[var(--lp-muted)]">Strand</label>
                                 <input
                                   type="text"
                                   value={lessonForm.strand}
                                   onChange={(e) =>
                                     setLessonForm({ ...lessonForm, strand: e.target.value })
                                   }
-                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2.5 py-1.5"
+                                  className="lp-input mt-1 w-full rounded-md px-2.5 py-1.5 text-xs"
                                 />
                               </div>
                               <div>
-                                <label className="block font-semibold text-[#5A6560]">Sub-Strand</label>
+                                <label className="block font-semibold text-[var(--lp-muted)]">Sub-Strand</label>
                                 <input
                                   type="text"
                                   value={lessonForm.subStrand}
                                   onChange={(e) =>
                                     setLessonForm({ ...lessonForm, subStrand: e.target.value })
                                   }
-                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2.5 py-1.5"
+                                  className="lp-input mt-1 w-full rounded-md px-2.5 py-1.5 text-xs"
                                 />
                               </div>
                             </div>
 
                             <div className="grid grid-cols-3 gap-2">
                               <div>
-                                <label className="block font-semibold text-[#5A6560]">Term</label>
+                                <label className="block font-semibold text-[var(--lp-muted)]">Term</label>
                                 <select
                                   value={lessonForm.term}
                                   onChange={(e) =>
                                     setLessonForm({ ...lessonForm, term: e.target.value })
                                   }
-                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2 py-1.5"
+                                  className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs"
                                 >
                                   <option>Term 1</option>
                                   <option>Term 2</option>
@@ -1318,13 +1333,13 @@ export default function App() {
                                 </select>
                               </div>
                               <div>
-                                <label className="block font-semibold text-[#5A6560]">Week</label>
+                                <label className="block font-semibold text-[var(--lp-muted)]">Week</label>
                                 <select
                                   value={lessonForm.weekNumber}
                                   onChange={(e) =>
                                     setLessonForm({ ...lessonForm, weekNumber: e.target.value })
                                   }
-                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2 py-1.5"
+                                  className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs"
                                 >
                                   {Array.from({ length: 14 }, (_, i) => `Week ${i + 1}`).map((w) => (
                                     <option key={w}>{w}</option>
@@ -1332,7 +1347,7 @@ export default function App() {
                                 </select>
                               </div>
                               <div>
-                                <label className="block font-semibold text-[#5A6560]">Days</label>
+                                <label className="block font-semibold text-[var(--lp-muted)]">Days</label>
                                 <select
                                   value={lessonForm.daysPerWeek}
                                   onChange={(e) =>
@@ -1341,7 +1356,7 @@ export default function App() {
                                       daysPerWeek: Number(e.target.value),
                                     })
                                   }
-                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2 py-1.5"
+                                  className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs"
                                 >
                                   <option value={5}>5 Days</option>
                                   <option value={4}>4 Days</option>
@@ -1354,31 +1369,31 @@ export default function App() {
 
                             <div className="grid grid-cols-2 gap-2">
                               <div>
-                                <label className="block font-semibold text-[#5A6560]">Week Ending</label>
+                                <label className="block font-semibold text-[var(--lp-muted)]">Week Ending</label>
                                 <input
                                   type="date"
                                   value={lessonForm.weekEnding}
                                   onChange={(e) =>
                                     setLessonForm({ ...lessonForm, weekEnding: e.target.value })
                                   }
-                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2 py-1.5"
+                                  className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs"
                                 />
                               </div>
                               <div>
-                                <label className="block font-semibold text-[#5A6560]">Duration</label>
+                                <label className="block font-semibold text-[var(--lp-muted)]">Duration</label>
                                 <input
                                   type="text"
                                   value={lessonForm.duration}
                                   onChange={(e) =>
                                     setLessonForm({ ...lessonForm, duration: e.target.value })
                                   }
-                                  className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2.5 py-1.5"
+                                  className="lp-input mt-1 w-full rounded-md px-2.5 py-1.5 text-xs"
                                 />
                               </div>
                             </div>
 
                             <div>
-                              <label className="block font-semibold text-[#5A6560]">
+                              <label className="block font-semibold text-[var(--lp-muted)]">
                                 Core Competencies
                               </label>
                               <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -1391,10 +1406,10 @@ export default function App() {
                                       type="button"
                                       onClick={() => toggleCompetency(comp)}
                                       title={comp}
-                                      className={`rounded border px-2 py-0.5 text-[11px] font-bold ${
+                                      className={`rounded border px-2 py-0.5 text-[11px] font-bold transition ${
                                         active
-                                          ? 'border-[#1C5D4A] bg-[#EEF5F2] text-[#132620]'
-                                          : 'border-[#D9D3C5] bg-white text-[#6B7570]'
+                                          ? 'border-emerald-600 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
+                                          : 'border-[var(--lp-border)] bg-[var(--lp-bg)] text-[var(--lp-muted)] hover:text-[var(--lp-text)]'
                                       }`}
                                     >
                                       {code}
@@ -1405,7 +1420,7 @@ export default function App() {
                             </div>
 
                             <div>
-                              <label className="block font-semibold text-[#5A6560]">
+                              <label className="block font-semibold text-[var(--lp-muted)]">
                                 TLRs (leave blank to auto-match subject)
                               </label>
                               <input
@@ -1415,7 +1430,7 @@ export default function App() {
                                   setLessonForm({ ...lessonForm, tlrs: e.target.value })
                                 }
                                 placeholder="Auto-selected for this subject & topic"
-                                className="mt-1 w-full rounded-md border border-[#D4CEC0] bg-white px-2.5 py-1.5"
+                                className="lp-input mt-1 w-full rounded-md px-2.5 py-1.5 text-xs"
                               />
                             </div>
                           </div>
@@ -1461,10 +1476,10 @@ export default function App() {
                       className="space-y-4"
                     >
                       <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--lp-muted)]">
                           1 · Level &amp; Class
                         </label>
-                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl bg-[#ECE8DE] p-1">
+                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-1">
                           {EDUCATION_LEVELS.map((lvl) => {
                             const active = schemeForm.levelKey === lvl.key;
                             const short =
@@ -1481,14 +1496,14 @@ export default function App() {
                                 type="button"
                                 onClick={() => handleLevelChange(setSchemeForm, lvl.key)}
                                 className={`relative rounded-lg py-2 text-xs font-bold transition-colors ${
-                                  active ? 'text-[#132620]' : 'text-[#5A6560] hover:text-[#132620]'
+                                  active ? 'text-white' : 'text-[var(--lp-muted)] hover:text-[var(--lp-text)]'
                                 }`}
                               >
                                 {active && (
                                   <motion.span
                                     layoutId="schemeLevelPill"
                                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                                    className="absolute inset-0 rounded-lg bg-[#FDFCF9] shadow-xs"
+                                    className="absolute inset-0 rounded-lg bg-amber-600 shadow-xs"
                                   />
                                 )}
                                 <span className="relative z-10">{short}</span>
@@ -1501,7 +1516,7 @@ export default function App() {
                           onChange={(e) =>
                             setSchemeForm({ ...schemeForm, className: e.target.value })
                           }
-                          className="mt-2 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm font-medium"
+                          className="lp-input mt-2 w-full rounded-lg px-3 py-2.5 text-sm font-medium"
                         >
                           {currentSchemeLevel.classes.map((cls) => (
                             <option key={cls} value={cls}>
@@ -1512,7 +1527,7 @@ export default function App() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--lp-muted)]">
                           2 · Subject
                         </label>
                         <select
@@ -1533,7 +1548,7 @@ export default function App() {
                               setSchemeForm({ ...schemeForm, subject: e.target.value });
                             }
                           }}
-                          className="mt-1.5 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-sm font-medium"
+                          className="lp-input mt-1.5 w-full rounded-lg px-3 py-2.5 text-sm font-medium"
                         >
                           {(SUBJECTS_BY_LEVEL[schemeForm.levelKey] || []).map((subj) => (
                             <option key={subj} value={subj}>
@@ -1555,20 +1570,20 @@ export default function App() {
                               setSchemeForm({ ...schemeForm, subject: e.target.value })
                             }
                             placeholder="Type any subject (e.g. Graphic Design, Auto Mechanics, Music)"
-                            className="mt-2 w-full rounded-lg border border-[#1C5D4A] bg-[#FFFDF7] px-3 py-2 text-sm text-[#132620] focus:outline-none"
+                            className="lp-input mt-2 w-full rounded-lg border-emerald-600/60 px-3 py-2 text-sm"
                           />
                         )}
                       </div>
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
-                          <label className="block text-xs font-semibold text-[#5A6560]">Term</label>
+                          <label className="block text-xs font-semibold text-[var(--lp-muted)]">Term</label>
                           <select
                             value={schemeForm.term}
                             onChange={(e) =>
                               setSchemeForm({ ...schemeForm, term: e.target.value })
                             }
-                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2 text-sm"
+                            className="lp-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
                           >
                             <option>Term 1</option>
                             <option>Term 2</option>
@@ -1578,7 +1593,7 @@ export default function App() {
                           </select>
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-[#5A6560]">Weeks</label>
+                          <label className="block text-xs font-semibold text-[var(--lp-muted)]">Weeks</label>
                           <select
                             value={schemeForm.weeksCount}
                             onChange={(e) =>
@@ -1587,7 +1602,7 @@ export default function App() {
                                 weeksCount: Number(e.target.value),
                               })
                             }
-                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2 text-sm"
+                            className="lp-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
                           >
                             {[10, 11, 12, 13, 14].map((w) => (
                               <option key={w} value={w}>
@@ -1600,7 +1615,7 @@ export default function App() {
 
                       <div className="grid grid-cols-2 gap-2.5">
                         <div>
-                          <label className="block text-xs font-semibold text-[#5A6560]">
+                          <label className="block text-xs font-semibold text-[var(--lp-muted)]">
                             Academic Year
                           </label>
                           <input
@@ -1609,11 +1624,11 @@ export default function App() {
                             onChange={(e) =>
                               setSchemeForm({ ...schemeForm, academicYear: e.target.value })
                             }
-                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2 text-sm"
+                            className="lp-input mt-1 w-full rounded-lg px-3 py-2 text-sm"
                           />
                         </div>
                         <div>
-                          <label className="block text-xs font-semibold text-[#5A6560]">
+                          <label className="block text-xs font-semibold text-[var(--lp-muted)]">
                             Week 1 Ending
                           </label>
                           <input
@@ -1622,7 +1637,7 @@ export default function App() {
                             onChange={(e) =>
                               setSchemeForm({ ...schemeForm, termStartDate: e.target.value })
                             }
-                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-2.5 py-2 text-sm"
+                            className="lp-input mt-1 w-full rounded-lg px-2.5 py-2 text-sm"
                           />
                         </div>
                       </div>
@@ -1663,10 +1678,10 @@ export default function App() {
                       className="space-y-4"
                     >
                       <div>
-                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                        <label className="block text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--lp-muted)]">
                           1 · Level &amp; Class
                         </label>
-                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl bg-[#ECE8DE] p-1">
+                        <div className="mt-2 grid grid-cols-4 gap-1 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-1">
                           {EDUCATION_LEVELS.map((lvl) => {
                             const active = examForm.levelKey === lvl.key;
                             const short =
@@ -1683,14 +1698,14 @@ export default function App() {
                                 type="button"
                                 onClick={() => handleLevelChange(setExamForm, lvl.key)}
                                 className={`relative rounded-lg py-2 text-xs font-bold transition-colors ${
-                                  active ? 'text-[#132620]' : 'text-[#5A6560] hover:text-[#132620]'
+                                  active ? 'text-white' : 'text-[var(--lp-muted)] hover:text-[var(--lp-text)]'
                                 }`}
                               >
                                 {active && (
                                   <motion.span
                                     layoutId="examLevelPill"
                                     transition={{ type: 'spring', stiffness: 420, damping: 32 }}
-                                    className="absolute inset-0 rounded-lg bg-[#FDFCF9] shadow-xs"
+                                    className="absolute inset-0 rounded-lg bg-blue-700 shadow-xs"
                                   />
                                 )}
                                 <span className="relative z-10">{short}</span>
@@ -1704,7 +1719,7 @@ export default function App() {
                             onChange={(e) =>
                               setExamForm({ ...examForm, className: e.target.value })
                             }
-                            className="w-full rounded-lg border border-[#D4CEC0] bg-white px-2.5 py-2.5 text-sm font-medium"
+                            className="lp-input w-full rounded-lg px-2.5 py-2.5 text-sm font-medium"
                           >
                             {currentExamLevel.classes.map((cls) => (
                               <option key={cls} value={cls}>
@@ -1730,7 +1745,7 @@ export default function App() {
                                 handleExamSubjectChange(e.target.value);
                               }
                             }}
-                            className="w-full rounded-lg border border-[#D4CEC0] bg-white px-2.5 py-2.5 text-sm font-medium"
+                            className="lp-input w-full rounded-lg px-2.5 py-2.5 text-sm font-medium"
                           >
                             {(SUBJECTS_BY_LEVEL[examForm.levelKey] || []).map((subj) => (
                               <option key={subj} value={subj}>
@@ -1753,14 +1768,14 @@ export default function App() {
                               setExamForm({ ...examForm, subject: e.target.value })
                             }
                             placeholder="Type any subject (e.g. Food & Nutrition, Textiles, Music)"
-                            className="mt-2 w-full rounded-lg border border-[#1C5D4A] bg-[#FFFDF7] px-3 py-2 text-sm text-[#132620] focus:outline-none"
+                            className="lp-input mt-2 w-full rounded-lg border-emerald-600/60 px-3 py-2 text-sm"
                           />
                         )}
                       </div>
 
                       <div>
                         <div className="flex items-center justify-between gap-2">
-                          <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A6560]">
+                          <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--lp-muted)]">
                             2 · Topics You Taught This Term
                           </label>
                           {(NACCA_STRAND_PRESETS[examForm.subject] || []).length > 0 && (
@@ -1772,13 +1787,13 @@ export default function App() {
                                   .join('; ');
                                 setExamForm((prev) => ({ ...prev, topics: list }));
                               }}
-                              className="text-[11px] font-semibold text-[#1C5D4A] underline"
+                              className="text-[11px] font-semibold text-emerald-700 underline dark:text-emerald-400"
                             >
                               Select all NaCCA topics
                             </button>
                           )}
                         </div>
-                        <p className="mt-0.5 text-[11px] text-[#6B7570]">
+                        <p className="mt-0.5 text-[11px] text-[var(--lp-muted)]">
                           All exam questions &amp; marking schemes will be set strictly from the topics below.
                         </p>
 
@@ -1795,8 +1810,8 @@ export default function App() {
                                   onClick={() => toggleExamTopicChip(p.subStrand)}
                                   className={`rounded-md border px-2 py-1 text-left text-[11px] font-semibold transition ${
                                     included
-                                      ? 'border-[#132620] bg-[#132620] text-[#FDFCF9]'
-                                      : 'border-[#D9D3C5] bg-[#FAF8F3] text-[#4F5B56] hover:border-[#132620]'
+                                      ? 'border-blue-600 bg-blue-700 text-white'
+                                      : 'border-[var(--lp-border)] bg-[var(--lp-subtle)] text-[var(--lp-muted)] hover:border-blue-600 hover:text-[var(--lp-text)]'
                                   }`}
                                 >
                                   {included ? '✓ ' : '+ '}
@@ -1813,13 +1828,13 @@ export default function App() {
                           value={examForm.topics}
                           onChange={(e) => setExamForm({ ...examForm, topics: e.target.value })}
                           placeholder={`Type the ${examForm.subject || 'subject'} topics you taught this term (separated by semicolons or commas)...`}
-                          className="mt-2 w-full rounded-lg border border-[#D4CEC0] bg-white px-3 py-2 text-sm focus:border-[#132620] focus:outline-none"
+                          className="lp-input mt-2 w-full rounded-lg px-3 py-2 text-sm"
                         />
                       </div>
 
                       <div className="grid grid-cols-3 gap-2">
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#5A6560]">
+                          <label className="block text-[11px] font-semibold text-[var(--lp-muted)]">
                             Objectives
                           </label>
                           <select
@@ -1827,7 +1842,7 @@ export default function App() {
                             onChange={(e) =>
                               setExamForm({ ...examForm, mcqCount: Number(e.target.value) })
                             }
-                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-2 py-2 text-xs font-semibold"
+                            className="lp-input mt-1 w-full rounded-lg px-2 py-2 text-xs font-semibold"
                           >
                             {[5, 10, 15, 20, 30].map((n) => (
                               <option key={n} value={n}>
@@ -1837,7 +1852,7 @@ export default function App() {
                           </select>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#5A6560]">
+                          <label className="block text-[11px] font-semibold text-[var(--lp-muted)]">
                             Theory
                           </label>
                           <select
@@ -1845,7 +1860,7 @@ export default function App() {
                             onChange={(e) =>
                               setExamForm({ ...examForm, theoryCount: Number(e.target.value) })
                             }
-                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-2 py-2 text-xs font-semibold"
+                            className="lp-input mt-1 w-full rounded-lg px-2 py-2 text-xs font-semibold"
                           >
                             {[2, 3, 4, 5, 6].map((n) => (
                               <option key={n} value={n}>
@@ -1855,7 +1870,7 @@ export default function App() {
                           </select>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-semibold text-[#5A6560]">
+                          <label className="block text-[11px] font-semibold text-[var(--lp-muted)]">
                             Duration
                           </label>
                           <input
@@ -1864,7 +1879,7 @@ export default function App() {
                             onChange={(e) =>
                               setExamForm({ ...examForm, duration: e.target.value })
                             }
-                            className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-2 py-2 text-xs font-semibold"
+                            className="lp-input mt-1 w-full rounded-lg px-2 py-2 text-xs font-semibold"
                           />
                         </div>
                       </div>
@@ -1892,29 +1907,29 @@ export default function App() {
                   )}
 
                   {/* Mobile-only quick sample link (Desktop sees full Live Paper Blueprint on right) */}
-                  <div className="mt-4 border-t border-[#EAE5DA] pt-3 lg:hidden">
-                    <p className="text-[11px] font-semibold text-[#5A6560]">
+                  <div className="mt-4 border-t border-[var(--lp-border)] pt-3 lg:hidden">
+                    <p className="text-[11px] font-semibold text-[var(--lp-muted)]">
                       Want to see the Word layout first? (0 credits)
                     </p>
                     <div className="mt-2 flex flex-wrap gap-1.5">
                       <button
                         type="button"
                         onClick={() => handleOpenSample('b7_science')}
-                        className="rounded-md border border-[#D9D3C5] bg-[#FAF8F3] px-2.5 py-1 text-[11px] font-semibold text-[#132620]"
+                        className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lp-text)]"
                       >
                         Sample B7 Science
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOpenSample('shs1_math')}
-                        className="rounded-md border border-[#D9D3C5] bg-[#FAF8F3] px-2.5 py-1 text-[11px] font-semibold text-[#132620]"
+                        className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lp-text)]"
                       >
                         Sample SHS 1 Math
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOpenSample('b8_exam')}
-                        className="rounded-md border border-[#D9D3C5] bg-[#FAF8F3] px-2.5 py-1 text-[11px] font-semibold text-[#132620]"
+                        className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lp-text)]"
                       >
                         Sample Exam
                       </button>

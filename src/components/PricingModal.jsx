@@ -99,7 +99,7 @@ export default function PricingModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#132620]/60 p-3 backdrop-blur-sm sm:p-5"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm sm:p-5"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 16 }}
@@ -107,40 +107,38 @@ export default function PricingModal({
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
             transition={{ type: 'spring', stiffness: 300, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[#D9D3C5] bg-[#EFECE4] p-5 shadow-2xl sm:p-7"
+            className="relative max-h-[92vh] w-full max-w-4xl overflow-y-auto rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-bg)] p-5 text-[var(--lp-text)] shadow-2xl sm:p-7"
           >
             <button
               type="button"
               onClick={onClose}
               aria-label="Close pricing"
-              className="absolute top-4 right-4 rounded-lg border border-[#D4CEC0] bg-[#FDFCF9] p-2 text-[#5A6560] transition hover:text-[#132620]"
+              className="absolute top-4 right-4 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-surface)] p-2 text-[var(--lp-muted)] transition hover:text-[var(--lp-text)]"
             >
               <X className="h-4 w-4" />
             </button>
 
             <div className="pr-10">
-              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#1C5D4A]">
+              <div className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
                 <Smartphone className="h-3.5 w-3.5" />
                 <span>MTN MoMo · Telecel Cash · AT Money · Card</span>
               </div>
-              <h2 className="lp-serif mt-1.5 text-3xl text-[#132620] sm:text-4xl">
+              <h2 className="lp-serif mt-1.5 text-3xl text-[var(--lp-text)] sm:text-4xl">
                 Top Up Your Teaching Credits
               </h2>
-              <p className="mt-1 text-xs text-[#4F5B56] sm:text-sm">
-                You have <strong>{credits}</strong> {credits === 1 ? 'credit' : 'credits'} remaining. Any pack below unlocks clean, watermark-free Microsoft Word (.docx) and PDF downloads.
+              <p className="mt-1 text-xs text-[var(--lp-muted)] sm:text-sm">
+                You have <strong className="text-[var(--lp-text)]">{credits}</strong> {credits === 1 ? 'credit' : 'credits'} remaining. Any pack below unlocks clean, watermark-free Microsoft Word (.docx) and PDF downloads.
               </p>
             </div>
 
             <div className="mt-4 max-w-md">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#5A6560]">
-                Email for Payment Receipt
-              </label>
+              <label className="lp-label">Email for Payment Receipt</label>
               <input
                 type="email"
                 value={emailInput}
                 onChange={(e) => setEmailInput(e.target.value)}
                 placeholder="e.g. kwame.mensah@gmail.com"
-                className="mt-1 w-full rounded-lg border border-[#CFC9B9] bg-[#FDFCF9] px-3.5 py-2 text-sm text-[#132620] focus:border-[#132620] focus:outline-none"
+                className="lp-input mt-1"
               />
             </div>
 
@@ -148,7 +146,7 @@ export default function PricingModal({
               <motion.div
                 initial={{ opacity: 0, y: -4 }}
                 animate={{ opacity: 1, y: 0 }}
-                className="mt-4 rounded-lg border border-[#1C5D4A]/30 bg-[#EEF5F2] px-4 py-2.5 text-xs font-semibold text-[#132620] sm:text-sm"
+                className="mt-4 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-xs font-semibold text-emerald-800 dark:text-emerald-200 sm:text-sm"
               >
                 {statusMessage}
               </motion.div>
@@ -166,33 +164,33 @@ export default function PricingModal({
                     whileHover={{ y: -3 }}
                     className={`flex flex-col justify-between rounded-xl border p-4 shadow-2xs transition-shadow hover:shadow-md ${
                       isBest
-                        ? 'border-[#132620] bg-[#FDFCF9] ring-1 ring-[#132620]'
-                        : 'border-[#D9D3C5] bg-[#FDFCF9]'
+                        ? 'border-emerald-600 bg-[var(--lp-surface)] ring-1 ring-emerald-600'
+                        : 'border-[var(--lp-border)] bg-[var(--lp-surface)]'
                     }`}
                   >
                     <div>
                       <span
                         className={`inline-block rounded px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                           isBest
-                            ? 'bg-[#132620] text-[#E5B869]'
-                            : 'bg-[#EFECE4] text-[#4F5B56]'
+                            ? 'bg-emerald-700 text-amber-300'
+                            : 'bg-[var(--lp-subtle)] text-[var(--lp-muted)]'
                         }`}
                       >
                         {plan.badge}
                       </span>
-                      <h3 className="lp-serif mt-2.5 text-2xl text-[#132620]">{plan.name}</h3>
+                      <h3 className="lp-serif mt-2.5 text-2xl text-[var(--lp-text)]">{plan.name}</h3>
                       <div className="mt-1.5 flex items-baseline gap-1">
-                        <span className="text-xs font-bold text-[#5A6560]">GHS</span>
-                        <span className="text-3xl font-extrabold tracking-tight text-[#132620]">
+                        <span className="text-xs font-bold text-[var(--lp-muted)]">GHS</span>
+                        <span className="text-3xl font-extrabold tracking-tight text-[var(--lp-text)]">
                           {plan.priceGHS}
                         </span>
                       </div>
-                      <p className="mt-0.5 text-[11px] text-[#5A6560]">{plan.period}</p>
+                      <p className="mt-0.5 text-[11px] text-[var(--lp-muted)]">{plan.period}</p>
 
-                      <ul className="mt-4 space-y-2 border-t border-[#EAE5DA] pt-3 text-xs text-[#2F3E38]">
+                      <ul className="mt-4 space-y-2 border-t border-[var(--lp-border)] pt-3 text-xs text-[var(--lp-muted)]">
                         {plan.highlights.map((item, idx) => (
                           <li key={idx} className="flex items-start gap-2">
-                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#1C5D4A]" />
+                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                             <span>{item}</span>
                           </li>
                         ))}
@@ -206,8 +204,8 @@ export default function PricingModal({
                       disabled={processingPlanId === plan.id}
                       className={`mt-5 w-full rounded-lg px-3.5 py-2.5 text-xs font-bold transition ${
                         isBest
-                          ? 'bg-[#132620] text-[#FDFCF9] hover:bg-[#1D3B32]'
-                          : 'border border-[#132620] bg-white text-[#132620] hover:bg-[#132620] hover:text-[#FDFCF9]'
+                          ? 'bg-emerald-700 text-white hover:bg-emerald-800'
+                          : 'border border-[var(--lp-border)] bg-[var(--lp-bg)] text-[var(--lp-text)] hover:border-emerald-600 hover:bg-emerald-700 hover:text-white'
                       } disabled:opacity-60`}
                     >
                       {processingPlanId === plan.id
@@ -220,14 +218,14 @@ export default function PricingModal({
             </div>
 
             {/* Real Verified Referral Link Engine */}
-            <div className="mt-5 rounded-xl border border-[#D4CEC0] bg-[#FDFCF9] p-4">
+            <div className="mt-5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <p className="text-sm font-bold text-[#132620]">
+                  <p className="text-sm font-bold text-[var(--lp-text)]">
                     Invite Colleagues — Earn +5 Free Credits Each
                   </p>
-                  <p className="text-xs text-[#5A6560]">
-                    Every time a teacher signs up through your link, you automatically get <strong>+5 credits</strong> and they get <strong>+2 welcome bonus credits</strong>.
+                  <p className="text-xs text-[var(--lp-muted)]">
+                    Every time a teacher signs up through your link, you automatically get <strong className="text-[var(--lp-text)]">+5 credits</strong> and they get <strong className="text-[var(--lp-text)]">+2 welcome bonus credits</strong>.
                     {referralCount > 0 ? ` (${referralCount} joined so far!)` : ''}
                   </p>
                 </div>
@@ -238,7 +236,7 @@ export default function PricingModal({
                       whileTap={{ scale: 0.96 }}
                       type="button"
                       onClick={handleCopyInvite}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-[#D4CEC0] bg-[#FAF8F3] px-3 py-2 text-xs font-bold text-[#132620] hover:border-[#132620]"
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-bg)] px-3 py-2 text-xs font-bold text-[var(--lp-text)] hover:border-emerald-600"
                     >
                       <Copy className="h-3.5 w-3.5" />
                       <span>{copiedLink ? 'Link Copied!' : 'Copy Invite Link'}</span>
@@ -247,7 +245,7 @@ export default function PricingModal({
                       whileTap={{ scale: 0.96 }}
                       type="button"
                       onClick={handleShareReferral}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-[#1C5D4A] px-4 py-2 text-xs font-bold text-white transition hover:bg-[#154A3A]"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white transition hover:bg-emerald-800"
                     >
                       <Share2 className="h-3.5 w-3.5" />
                       <span>Share on WhatsApp</span>
@@ -261,7 +259,7 @@ export default function PricingModal({
                       onClose();
                       onOpenAuth?.();
                     }}
-                    className="rounded-lg bg-[#132620] px-4 py-2 text-xs font-bold text-[#FDFCF9] hover:bg-[#1D3B32]"
+                    className="rounded-lg bg-emerald-700 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-800"
                   >
                     Sign In to Get Your Invite Link
                   </motion.button>
@@ -269,14 +267,14 @@ export default function PricingModal({
               </div>
 
               {isSignedIn && referralCode && (
-                <p className="mt-2.5 truncate rounded-md bg-[#F3EFE6] px-3 py-1.5 font-mono-code text-[11px] text-[#36443F]">
+                <p className="mt-2.5 truncate rounded-md border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-3 py-1.5 font-mono-code text-[11px] text-[var(--lp-muted)]">
                   {personalInviteUrl}
                 </p>
               )}
             </div>
 
-            <div className="mt-4 flex items-center justify-center gap-2 text-[11px] text-[#5A6560]">
-              <ShieldCheck className="h-3.5 w-3.5 text-[#1C5D4A]" />
+            <div className="mt-4 flex items-center justify-center gap-2 text-[11px] text-[var(--lp-muted)]">
+              <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Secured by Paystack Ghana · Credits apply immediately after MoMo approval</span>
             </div>
           </motion.div>

@@ -131,21 +131,21 @@ export default function DocumentPreview({
       transition={{ type: 'spring', stiffness: 260, damping: 26 }}
       className="space-y-4 pb-24 lg:pb-8"
     >
-      {/* Top Action Bar (Clean Stationery Controls) */}
+      {/* Top Action Bar (Theme-Aware: Light + Deep Black) */}
       <div className="no-print lp-panel rounded-2xl p-3">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={onBack}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D3C5] bg-white px-3 py-2 text-xs font-semibold text-[#132620] transition hover:bg-[#F4F0E4]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-bg)] px-3 py-2 text-xs font-semibold text-[var(--lp-text)] transition hover:border-emerald-600"
             >
               <ArrowLeft className="h-3.5 w-3.5" />
               <span>Desk</span>
             </button>
 
             {documentData.isSample && (
-              <span className="rounded-md bg-[#FBF3E1] px-2.5 py-1 text-[11px] font-bold text-[#8A5A12]">
+              <span className="rounded-md bg-amber-500/15 px-2.5 py-1 text-[11px] font-bold text-amber-700 dark:text-amber-300">
                 Free Sample Sheet
               </span>
             )}
@@ -156,7 +156,7 @@ export default function DocumentPreview({
               <button
                 type="button"
                 onClick={() => setShowMarkingScheme((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D3C5] bg-white px-3 py-2 text-xs font-semibold text-[#132620] transition hover:bg-[#F4F0E4]"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-bg)] px-3 py-2 text-xs font-semibold text-[var(--lp-text)] transition hover:border-emerald-600"
               >
                 {showMarkingScheme ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                 <span>{showMarkingScheme ? 'Hide Scheme' : 'Show Scheme'}</span>
@@ -166,16 +166,16 @@ export default function DocumentPreview({
             <button
               type="button"
               onClick={handleShareWhatsApp}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D3C5] bg-white px-3 py-2 text-xs font-semibold text-[#132620] transition hover:bg-[#F4F0E4]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-bg)] px-3 py-2 text-xs font-semibold text-[var(--lp-text)] transition hover:border-emerald-600"
             >
-              <Share2 className="h-3.5 w-3.5 text-[#1C5D4A]" />
+              <Share2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span className="hidden sm:inline">WhatsApp</span>
             </button>
 
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D3C5] bg-white px-3 py-2 text-xs font-semibold text-[#132620] transition hover:bg-[#F4F0E4]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-bg)] px-3 py-2 text-xs font-semibold text-[var(--lp-text)] transition hover:border-emerald-600"
             >
               <Printer className="h-3.5 w-3.5" />
               <span>Print / PDF</span>
@@ -187,12 +187,12 @@ export default function DocumentPreview({
               whileTap={{ scale: 0.97 }}
               onClick={handleDownloadWord}
               disabled={downloading}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#132620] px-4 py-2 text-xs font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1D3B32] disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-4 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-60"
             >
               {downloadedRecently ? (
-                <CheckCircle2 className="h-3.5 w-3.5 text-[#5FD1A8]" />
+                <CheckCircle2 className="h-3.5 w-3.5 text-emerald-200" />
               ) : (
-                <Download className="h-3.5 w-3.5 text-[#E5B869]" />
+                <Download className="h-3.5 w-3.5 text-amber-300" />
               )}
               <span>
                 {downloading
@@ -206,36 +206,36 @@ export default function DocumentPreview({
         </div>
 
         {/* Direct Edit + One-Tap Refine Row */}
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#EAE5DA] pt-2.5 text-xs">
-          <span className="inline-flex items-center gap-1.5 text-[#5A6560]">
-            <PenLine className="h-3.5 w-3.5 text-[#A66E1E]" />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--lp-border)] pt-2.5 text-xs">
+          <span className="inline-flex items-center gap-1.5 text-[var(--lp-muted)]">
+            <PenLine className="h-3.5 w-3.5 text-amber-500" />
             <span>Tap any text on the paper below to edit directly before exporting.</span>
           </span>
 
           {docType !== 'scheme' && (
             <div className="flex flex-wrap items-center gap-1.5">
-              <span className="hidden items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[#7A847F] sm:inline-flex">
+              <span className="hidden items-center gap-1 text-[11px] font-semibold uppercase tracking-wide text-[var(--lp-muted)] sm:inline-flex">
                 <SlidersHorizontal className="h-3 w-3" />
                 Refine:
               </span>
               <button
                 type="button"
                 onClick={() => handleRefine('simpler')}
-                className="rounded-md border border-[#D9D3C5] bg-[#FAF8F3] px-2.5 py-1 text-[11px] font-semibold text-[#132620] transition hover:border-[#132620]"
+                className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lp-text)] transition hover:border-emerald-600"
               >
                 Simpler wording
               </button>
               <button
                 type="button"
                 onClick={() => handleRefine('ghana_context')}
-                className="rounded-md border border-[#D9D3C5] bg-[#FAF8F3] px-2.5 py-1 text-[11px] font-semibold text-[#132620] transition hover:border-[#132620]"
+                className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lp-text)] transition hover:border-emerald-600"
               >
                 + Ghanaian examples
               </button>
               <button
                 type="button"
                 onClick={() => handleRefine('bonus_exercises')}
-                className="rounded-md border border-[#D9D3C5] bg-[#FAF8F3] px-2.5 py-1 text-[11px] font-semibold text-[#132620] transition hover:border-[#132620]"
+                className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lp-text)] transition hover:border-emerald-600"
               >
                 + 5 class exercises
               </button>
@@ -251,8 +251,8 @@ export default function DocumentPreview({
               exit={{ opacity: 0, height: 0, marginTop: 0 }}
               className="overflow-hidden"
             >
-              <div className="flex items-center gap-2 rounded-xl bg-[#EEF5F2] px-3 py-2 text-xs font-medium text-[#132620]">
-                <CheckCircle2 className="h-4 w-4 shrink-0 text-[#1C5D4A]" />
+              <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
                 <span>{notice}</span>
               </div>
             </motion.div>
@@ -260,14 +260,14 @@ export default function DocumentPreview({
         </AnimatePresence>
 
         {isFreeUser && (
-          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5D3AE] bg-[#FBF6EA] px-3 py-2 text-xs text-[#6B4710]">
+          <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
             <span>
               Free preview carries a small bottom line. Top up from <strong>GHS 5 via MoMo</strong> for completely clean printouts.
             </span>
             <button
               type="button"
               onClick={onUpgradeClick}
-              className="rounded-md bg-[#132620] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#1D3B32]"
+              className="rounded-lg bg-emerald-700 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-800"
             >
               Remove Footer
             </button>
@@ -312,19 +312,19 @@ export default function DocumentPreview({
         )}
       </motion.div>
 
-      {/* Thumb-Friendly Sticky Export Dock on Mobile */}
+      {/* Thumb-Friendly Sticky Export Dock on Mobile (Deep Black Ready) */}
       <motion.div
         initial={{ y: 40, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
         transition={{ type: 'spring', stiffness: 300, damping: 28 }}
-        className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[#D9D3C5] bg-[#FDFCF9]/95 px-3 py-2.5 backdrop-blur-md lg:hidden"
+        className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[var(--lp-border)] bg-[var(--lp-surface)]/95 px-3 py-2.5 backdrop-blur-md lg:hidden"
       >
         <div className="mx-auto flex max-w-lg items-center gap-2">
           <motion.button
             whileTap={{ scale: 0.96 }}
             type="button"
             onClick={() => window.print()}
-            className="flex items-center justify-center gap-1.5 rounded-xl border border-[#D9D3C5] bg-white px-3.5 py-3 text-xs font-bold text-[#132620]"
+            className="flex items-center justify-center gap-1.5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-bg)] px-3.5 py-3 text-xs font-bold text-[var(--lp-text)]"
           >
             <Printer className="h-4 w-4" />
             <span>PDF</span>
@@ -334,7 +334,7 @@ export default function DocumentPreview({
             type="button"
             onClick={handleDownloadWord}
             disabled={downloading}
-            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#132620] px-4 py-3 text-sm font-bold text-[#FDFCF9] shadow-xs"
+            className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white shadow-xs"
           >
             {downloadedRecently ? (
               <CheckCircle2 className="h-4 w-4 text-[#5FD1A8]" />

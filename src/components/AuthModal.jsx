@@ -83,7 +83,7 @@ export default function AuthModal({
           exit={{ opacity: 0 }}
           transition={{ duration: 0.18 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#132620]/60 p-3 backdrop-blur-sm"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-3 backdrop-blur-sm"
         >
           <motion.div
             initial={{ opacity: 0, scale: 0.96, y: 14 }}
@@ -91,13 +91,13 @@ export default function AuthModal({
             exit={{ opacity: 0, scale: 0.97, y: 10 }}
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className="relative w-full max-w-md rounded-2xl border border-[#D9D3C5] bg-[#FDFCF9] p-6 shadow-2xl"
+            className="relative w-full max-w-md rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-6 text-[var(--lp-text)] shadow-2xl"
           >
             <button
               type="button"
               onClick={onClose}
               aria-label="Close sign in"
-              className="absolute top-4 right-4 rounded-lg border border-[#E5E0D5] p-1.5 text-[#5A6560] hover:text-[#132620]"
+              className="absolute top-4 right-4 rounded-lg border border-[var(--lp-border)] p-1.5 text-[var(--lp-muted)] hover:text-[var(--lp-text)]"
             >
               <X className="h-4 w-4" />
             </button>
@@ -105,31 +105,31 @@ export default function AuthModal({
             {user ? (
               <div className="space-y-4">
                 <div>
-                  <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#1C5D4A]">
+                  <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
                     <Cloud className="h-3.5 w-3.5" />
                     <span>Cloud Desk Active</span>
                   </p>
-                  <h2 className="lp-serif mt-0.5 text-3xl text-[#132620]">
+                  <h2 className="lp-serif mt-0.5 text-3xl text-[var(--lp-text)]">
                     {profile.teacherName || 'Teacher Account'}
                   </h2>
-                  <p className="text-xs text-[#5A6560]">{user.email}</p>
+                  <p className="text-xs text-[var(--lp-muted)]">{user.email}</p>
                 </div>
 
-                <div className="space-y-2 rounded-xl border border-[#E5E0D5] bg-[#FAF8F3] p-4 text-xs">
+                <div className="space-y-2 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-4 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="text-[#5A6560]">School Header</span>
-                    <span className="font-bold text-[#132620]">{profile.schoolName}</span>
+                    <span className="text-[var(--lp-muted)]">School Header</span>
+                    <span className="font-bold text-[var(--lp-text)]">{profile.schoolName}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-[#5A6560]">Available Credits</span>
-                    <span className="font-bold text-[#1C5D4A]">
+                    <span className="text-[var(--lp-muted)]">Available Credits</span>
+                    <span className="font-bold text-emerald-700 dark:text-emerald-400">
                       {credits} {credits === 1 ? 'Credit' : 'Credits'}
                     </span>
                   </div>
                   {referralCode && (
-                    <div className="border-t border-[#E5E0D5] pt-2">
+                    <div className="border-t border-[var(--lp-border)] pt-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[#5A6560]">
+                        <span className="text-[var(--lp-muted)]">
                           Invite Link (+5 credits each · {referralCount} joined)
                         </span>
                         <button
@@ -141,18 +141,18 @@ export default function AuthModal({
                             setCopiedRef(true);
                             setTimeout(() => setCopiedRef(false), 2000);
                           }}
-                          className="inline-flex items-center gap-1 font-bold text-[#1C5D4A] hover:underline"
+                          className="inline-flex items-center gap-1 font-bold text-emerald-700 hover:underline dark:text-emerald-400"
                         >
                           <Copy className="h-3 w-3" />
                           <span>{copiedRef ? 'Copied' : 'Copy'}</span>
                         </button>
                       </div>
-                      <p className="mt-1 truncate font-mono-code text-[10px] text-[#5A6560]">
+                      <p className="mt-1 truncate font-mono-code text-[10px] text-[var(--lp-muted)]">
                         {`${window.location.origin}/?ref=${referralCode}`}
                       </p>
                     </div>
                   )}
-                  <p className="border-t border-[#E5E0D5] pt-2 text-[11px] text-[#5A6560]">
+                  <p className="border-t border-[var(--lp-border)] pt-2 text-[11px] text-[var(--lp-muted)]">
                     Your Lesson Plans, Schemes, Exams, and MoMo credits sync automatically across your phone and any printing-cafe PC.
                   </p>
                 </div>
@@ -165,7 +165,7 @@ export default function AuthModal({
                       onClose();
                       onOpenAdmin?.();
                     }}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#C48A2B]/60 bg-[#FBF6EA] py-2.5 text-xs font-bold text-[#6B4710] hover:bg-[#F6EBD2]"
+                    className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-amber-500/40 bg-amber-500/10 py-2.5 text-xs font-bold text-amber-700 hover:bg-amber-500/20 dark:text-amber-300"
                   >
                     <Shield className="h-3.5 w-3.5" />
                     <span>Open Founder Admin Console (/admin)</span>
@@ -179,10 +179,10 @@ export default function AuthModal({
                       onClose();
                       onOpenProfile();
                     }}
-                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#D4CEC0] bg-white px-3 py-2.5 text-xs font-bold text-[#132620] hover:bg-[#F4F0E4]"
+                    className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-bg)] px-3 py-2.5 text-xs font-bold text-[var(--lp-text)] hover:border-emerald-600"
                   >
-                    <School className="h-3.5 w-3.5 text-[#1C5D4A]" />
-                    <span>School Header</span>
+                    <School className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span>Full Profile</span>
                   </button>
                   <button
                     type="button"
@@ -190,7 +190,7 @@ export default function AuthModal({
                       onClose();
                       onOpenPricing();
                     }}
-                    className="rounded-lg bg-[#132620] px-3 py-2.5 text-xs font-bold text-[#FDFCF9] hover:bg-[#1D3B32]"
+                    className="rounded-lg bg-emerald-700 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-800"
                   >
                     Top Up Credits
                   </button>
@@ -199,7 +199,7 @@ export default function AuthModal({
                 <button
                   type="button"
                   onClick={handleSignOut}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[#E5E0D5] py-2 text-xs font-semibold text-[#6B7570] transition hover:border-red-200 hover:text-red-700"
+                  className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-[var(--lp-border)] py-2 text-xs font-semibold text-[var(--lp-muted)] transition hover:border-red-500/50 hover:text-red-500"
                 >
                   <LogOut className="h-3.5 w-3.5" />
                   <span>Sign Out</span>
@@ -208,13 +208,13 @@ export default function AuthModal({
             ) : (
               <div className="space-y-4">
                 <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1C5D4A]">
+                  <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
                     Teacher Account
                   </p>
-                  <h2 className="lp-serif mt-0.5 text-3xl text-[#132620]">
+                  <h2 className="lp-serif mt-0.5 text-3xl text-[var(--lp-text)]">
                     Save &amp; Sync Your Notes
                   </h2>
-                  <p className="mt-1 text-xs leading-relaxed text-[#5A6560]">
+                  <p className="mt-1 text-xs leading-relaxed text-[var(--lp-muted)]">
                     Draft on your phone Sunday night, then open and print your exact Microsoft Word (.docx) files from any school or cafe computer Monday morning.
                   </p>
                 </div>
@@ -223,17 +223,17 @@ export default function AuthModal({
                   <motion.div
                     initial={{ opacity: 0, scale: 0.96 }}
                     animate={{ opacity: 1, scale: 1 }}
-                    className="rounded-xl border border-[#1C5D4A]/30 bg-[#EEF5F2] p-4 text-center"
+                    className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 text-center"
                   >
-                    <CheckCircle2 className="mx-auto h-8 w-8 text-[#1C5D4A]" />
-                    <p className="mt-2 text-sm font-bold text-[#132620]">Check Your Email Inbox</p>
-                    <p className="mt-1 text-xs leading-relaxed text-[#36443F]">
-                      We sent a one-tap sign-in link to <strong>{linkSentTo}</strong>. Open the email and tap the button to sign straight into your LearningPad desk — no password required.
+                    <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-600 dark:text-emerald-400" />
+                    <p className="mt-2 text-sm font-bold text-[var(--lp-text)]">Check Your Email Inbox</p>
+                    <p className="mt-1 text-xs leading-relaxed text-[var(--lp-muted)]">
+                      We sent a one-tap sign-in link to <strong className="text-[var(--lp-text)]">{linkSentTo}</strong>. Open the email and tap the button to sign straight into your LearningPad desk — no password required.
                     </p>
                     <button
                       type="button"
                       onClick={() => setLinkSentTo('')}
-                      className="mt-3 text-xs font-semibold text-[#1C5D4A] underline"
+                      className="mt-3 text-xs font-semibold text-emerald-700 underline dark:text-emerald-400"
                     >
                       Use a different email address
                     </button>
@@ -246,7 +246,7 @@ export default function AuthModal({
                       type="button"
                       onClick={handleGoogle}
                       disabled={googleLoading}
-                      className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#CFC9B9] bg-white px-4 py-3 text-sm font-bold text-[#132620] shadow-xs transition hover:border-[#132620] hover:bg-[#FAF8F3] disabled:opacity-60"
+                      className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-bg)] px-4 py-3 text-sm font-bold text-[var(--lp-text)] shadow-xs transition hover:border-emerald-600 disabled:opacity-60"
                     >
                       {googleLoading ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -274,16 +274,16 @@ export default function AuthModal({
                     </motion.button>
 
                     <div className="relative flex items-center py-1">
-                      <div className="flex-grow border-t border-[#E5E0D5]" />
-                      <span className="mx-3 shrink-0 text-[11px] font-medium text-[#7A847F]">
+                      <div className="flex-grow border-t border-[var(--lp-border)]" />
+                      <span className="mx-3 shrink-0 text-[11px] font-medium text-[var(--lp-muted)]">
                         or email link — no password needed
                       </span>
-                      <div className="flex-grow border-t border-[#E5E0D5]" />
+                      <div className="flex-grow border-t border-[var(--lp-border)]" />
                     </div>
 
                     <form onSubmit={handleMagicLink} className="space-y-3">
                       <div>
-                        <label className="block text-xs font-bold text-[#2F3E38]">
+                        <label className="block text-xs font-bold text-[var(--lp-muted)]">
                           Your Email Address
                         </label>
                         <input
@@ -292,12 +292,12 @@ export default function AuthModal({
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="e.g. akua.mensah@gmail.com"
-                          className="mt-1 w-full rounded-lg border border-[#D4CEC0] bg-white px-3.5 py-2.5 text-sm text-[#132620] focus:border-[#132620] focus:outline-none"
+                          className="lp-input mt-1"
                         />
                       </div>
 
                       {errorMsg && (
-                        <p className="rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-800">
+                        <p className="rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-600 dark:text-red-300">
                           {errorMsg}
                         </p>
                       )}
@@ -306,23 +306,23 @@ export default function AuthModal({
                         whileTap={{ scale: 0.98 }}
                         type="submit"
                         disabled={sendingLink}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-4 py-3 text-sm font-bold text-[#FDFCF9] transition hover:bg-[#1D3B32] disabled:opacity-60"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 px-4 py-3 text-sm font-bold text-white transition hover:bg-emerald-800 disabled:opacity-60"
                       >
                         {sendingLink ? (
                           <>
-                            <Loader2 className="h-4 w-4 animate-spin text-[#E5B869]" />
+                            <Loader2 className="h-4 w-4 animate-spin text-amber-300" />
                             <span>Sending Link...</span>
                           </>
                         ) : (
                           <>
-                            <Mail className="h-4 w-4 text-[#E5B869]" />
+                            <Mail className="h-4 w-4 text-amber-300" />
                             <span>Send Sign-In Link to Email</span>
                           </>
                         )}
                       </motion.button>
                     </form>
 
-                    <p className="text-center text-[11px] text-[#6B7570]">
+                    <p className="text-center text-[11px] text-[var(--lp-muted)]">
                       Free to join · Includes 2 free trial credits &amp; cloud library backup.
                     </p>
                   </>

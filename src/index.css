@@ -10,12 +10,14 @@
   --lp-muted: #526072;
 }
 
+/* True Deep Black OLED Dark Theme */
 .dark {
-  --lp-bg: #0B1117;
-  --lp-surface: #121B24;
-  --lp-subtle: #18232F;
-  --lp-border: #243242;
-  --lp-text: #F1F5F9;
+  color-scheme: dark;
+  --lp-bg: #000000;
+  --lp-surface: #0A0C0B;
+  --lp-subtle: #111514;
+  --lp-border: #1E2523;
+  --lp-text: #F8FAFC;
   --lp-muted: #94A3B8;
 }
 
@@ -42,21 +44,23 @@
   font-family: 'JetBrains Mono', monospace;
 }
 
-/* Crisp daylight / calm Sunday-night obsidian canvas */
+/* Light daylight vs true OLED Deep Black surface with crisp subtle geometric dot grid */
 .lp-desk-surface {
   background-color: var(--lp-bg);
   background-image:
     radial-gradient(circle at 10% 0%, rgba(16, 185, 129, 0.08), transparent 36%),
-    radial-gradient(circle at 92% 4%, rgba(37, 99, 235, 0.08), transparent 36%),
+    radial-gradient(circle at 92% 4%, rgba(37, 99, 235, 0.07), transparent 36%),
     radial-gradient(rgba(15, 23, 42, 0.055) 0.8px, transparent 0.8px);
   background-size: 100% 100%, 100% 100%, 24px 24px;
 }
 
 .dark .lp-desk-surface {
+  background-color: #000000;
   background-image:
-    radial-gradient(circle at 12% 0%, rgba(16, 185, 129, 0.11), transparent 38%),
-    radial-gradient(circle at 90% 4%, rgba(37, 99, 235, 0.11), transparent 38%),
-    radial-gradient(rgba(148, 163, 184, 0.08) 0.8px, transparent 0.8px);
+    radial-gradient(circle at 14% 0%, rgba(16, 185, 129, 0.09), transparent 34%),
+    radial-gradient(circle at 88% 4%, rgba(245, 158, 11, 0.06), transparent 32%),
+    radial-gradient(rgba(255, 255, 255, 0.06) 0.75px, transparent 0.75px);
+  background-size: 100% 100%, 100% 100%, 26px 26px;
 }
 
 /* Subtle modern Ghanaian geometric top bar */
@@ -75,7 +79,7 @@
   );
 }
 
-/* Printable A4 paper always remains crisp white stationery */
+/* Printable A4 paper always remains crisp white stationery for true print fidelity */
 .lp-paper {
   background-color: #FFFFFF;
   color: #0F172A;
@@ -85,10 +89,10 @@
     0 14px 36px -14px rgba(15, 23, 42, 0.14);
 }
 .dark .lp-paper {
-  border-color: #2B3B4B;
+  border-color: #242E2B;
   box-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.35),
-    0 20px 50px -20px rgba(0, 0, 0, 0.65);
+    0 1px 2px rgba(0, 0, 0, 0.65),
+    0 24px 60px -24px rgba(0, 0, 0, 0.92);
 }
 
 /* Theme-aware UI card surface */
@@ -100,16 +104,23 @@
     0 10px 28px -18px rgba(15, 23, 42, 0.14);
 }
 .dark .lp-panel {
-  box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.55);
+  background-color: #0A0C0B;
+  border-color: #1E2523;
+  box-shadow: 0 14px 38px -18px rgba(0, 0, 0, 0.85);
 }
 
-/* Clean dark-mode adaptation for studio inputs & segmented controls */
+/* Deep-black adaptation for all studio form controls */
 .dark .lp-panel input:not([type='file']):not([type='checkbox']),
 .dark .lp-panel select,
-.dark .lp-panel textarea {
-  background-color: #0D151D !important;
-  color: #F1F5F9 !important;
-  border-color: #2A3A4B !important;
+.dark .lp-panel textarea,
+.dark .lp-input {
+  background-color: #050706 !important;
+  color: #F8FAFC !important;
+  border-color: #252E2B !important;
+}
+.dark select option {
+  background-color: #0A0C0B;
+  color: #F8FAFC;
 }
 .dark .lp-panel input::placeholder,
 .dark .lp-panel textarea::placeholder {
@@ -119,7 +130,6 @@
   color: #94A3B8;
 }
 
-/* Reusable theme-aware inputs & labels */
 .lp-label {
   display: block;
   font-size: 11px;
@@ -141,8 +151,8 @@
   transition: border-color 150ms ease, box-shadow 150ms ease;
 }
 .lp-input:focus {
-  border-color: #0F6B54;
-  box-shadow: 0 0 0 3px rgba(15, 107, 84, 0.14);
+  border-color: #10B981;
+  box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.16);
 }
 
 /* Direct-edit affordance on the paper sheet */
