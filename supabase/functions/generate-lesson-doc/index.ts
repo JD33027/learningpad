@@ -234,10 +234,19 @@ Generate EXACTLY ${theoryCount} authentic structured/theory exam questions (15 m
 ${GHANA_LANGUAGE_RULE}
 
 STRICT RULES:
-- Every question MUST be a real ${input.subject} theory/problem-solving question (e.g. for Math: real equations, real area/perimeter/fraction calculations with GH₵ or school garden measurements; for Science: real experiments/diagrams/processes; for English/Social Studies: real Ghanaian passages/scenarios).
+- Every question MUST be a real ${input.subject} theory/problem-solving question (e.g. for Math: real equations, real area/perimeter/fraction/bearing/trigonometry calculations with GH₵ or school garden measurements; for Science: real experiments/processes; for English/Social Studies: real Ghanaian passages/scenarios).
 - NEVER write generic boilerplate like "Clearly define the main concept of X" repeated across questions.
 - Split each question into (a), (b), (c) parts whose mark allocations add up cleanly to 15 marks.
 - In "markingGuide", provide the ACTUAL worked answers, calculations, and exact mark awards (not vague rubrics!).
+- VECTOR DIAGRAM SUPPORT: Whenever a question involves bearings, triangles, right-angled elevation/depression, rectangles/plots, cylinders/tanks, circles, or bar charts, include an optional "diagram" object on that question using ONE of these exact shapes:
+  * Bearing: {"type":"bearing","placement":"marking_scheme","startLabel":"A","legs":[{"distance":12,"unit":"km","bearingDeg":315,"label":"12 km"},{"distance":8,"unit":"km","bearingDeg":45,"label":"8 km"}],"caption":"Bearing diagram for Question 2"}
+  * Right triangle: {"type":"right_triangle","placement":"question","base":"4 m","height":"h","angleDeg":30,"caption":"Angle of elevation"}
+  * Triangle: {"type":"triangle","placement":"question","sideA":"90 m","sideB":"70 m","sideC":"c","angleA":"60°","caption":"Triangular plot ABC"}
+  * Rectangle: {"type":"rectangle","placement":"question","length":"30 m","width":"18 m","label":"School Garden"}
+  * Cylinder: {"type":"cylinder","placement":"question","radius":"r = 1.2 m","height":"h = 1.81 m","caption":"Cylindrical water tank"}
+  * Circle: {"type":"circle","placement":"question","radius":"r = 7 cm"}
+  * Bar chart: {"type":"bar_chart","placement":"question","yLabel":"Frequency","bars":[{"label":"Mon","value":14},{"label":"Tue","value":20},{"label":"Wed","value":16},{"label":"Thu","value":24}]}
+  Use "placement":"marking_scheme" when the question asks the student to DRAW the diagram (so the student sees a blank sketch box and the Marking Scheme displays the exact solved diagram), or "placement":"question" when the diagram is given to the student. Omit "diagram" for purely verbal/essay questions.
 
 Return STRICT JSON ONLY:
 {
@@ -246,6 +255,7 @@ Return STRICT JSON ONLY:
       "number": 1,
       "marks": 15,
       "prompt": "...",
+      "diagram": null,
       "parts": ["(a) ... [4 marks]", "(b) ... [6 marks]", "(c) ... [5 marks]"],
       "markingGuide": ["(a) ... [4 marks]", "(b) ... [6 marks]", "(c) ... [5 marks]"]
     }

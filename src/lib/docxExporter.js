@@ -3,6 +3,7 @@ import {
   Packer,
   Paragraph,
   TextRun,
+  ImageRun,
   Table,
   TableRow,
   TableCell,
@@ -13,6 +14,11 @@ import {
   PageOrientation,
   PageBreak,
 } from 'docx';
+import {
+  renderDiagramSvg,
+  svgStringToPngBytes,
+  imageUrlToPngBytes,
+} from './diagramEngine';
 
 const BORDER_COLOR = '334155';
 const HEADER_FILL = 'E2E8F0';
@@ -81,7 +87,13 @@ function fullSpanRow(label, value) {
   });
 }
 
-function vettingSignatureBlock(isShs) {
+function vettingSignatureBlock(isShs, headteacherName = '') {
+  const supervisorLine = headteacherName
+    ? `${isShs ? 'HOD / ACADEMIC SUPERVISOR' : 'HEADTEACHER / SISO'}: ${headteacherName}`
+    : isShs
+      ? 'HOD / ACADEMIC SUPERVISOR VETTING:'
+      : 'HEADTEACHER / SISO VETTING:';
+
   return [
     p('', { before: 120, after: 40 }),
     new Table({
@@ -89,10 +101,11 @@ function vettingSignatureBlock(isShs) {
       borders: TABLE_BORDERS,
       rows: [
         new TableRow({
+          cantSplit: true,
           children: [
             cell(
               [
-                p(isShs ? 'HOD / ACADEMIC SUPERVISOR VETTING:' : 'HEADTEACHER / SISO VETTING:', {
+                p(supervisorLine, {
                   bold: true,
                   size: 18,
                 }),
@@ -102,6 +115,43 @@ function vettingSignatureBlock(isShs) {
               { widthPct: 100 }
             ),
           ],
+        }),
+      ],
+    }),
+  ];
+}
+
+function crestParagraph(crestAsset) {
+  if (!crestAsset?.data) return [];
+  return [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 0, after: 80 },
+      children: [
+        new ImageRun({
+          data: crestAsset.data,
+          transformation: { width: 54, height: 54 },
+          type: 'png',
+        }),
+      ],
+    }),
+  ];
+}
+
+function diagramParagraph(asset) {
+  if (!asset?.data) return [];
+  const targetW = Math.min(340, asset.width || 340);
+  const ratio = targetW / (asset.width || 340);
+  const targetH = Math.round((asset.height || 200) * ratio);
+  return [
+    new Paragraph({
+      alignment: AlignmentType.CENTER,
+      spacing: { before: 80, after: 100 },
+      children: [
+        new ImageRun({
+          data: asset.data,
+          transformation: { width: targetW, height: targetH },
+          type: 'png',
         }),
       ],
     }),
@@ -118,7 +168,7 @@ function watermarkParagraph(isFreeUser) {
   ];
 }
 
-function buildLessonPlanDocx(doc, isFreeUser) {
+function buildLessonPlanDocx(doc, isFreeUser, crestAsset) {
   const m = doc.meta;
   const isShs = doc.formatType === 'shs';
 
@@ -261,6 +311,7 @@ function buildLessonPlanDocx(doc, isFreeUser) {
           },
         },
         children: [
+          ...crestParagraph(crestAsset),
           p(m.schoolName.toUpperCase(), {
             align: AlignmentType.CENTER,
             bold: true,
@@ -290,7 +341,7 @@ function buildLessonPlanDocx(doc, isFreeUser) {
             borders: TABLE_BORDERS,
             rows: phaseTableRows,
           }),
-          ...vettingSignatureBlock(isShs),
+          ...vettingSignatureBlock(isShs, m.headteacherName),
           ...watermarkParagraph(isFreeUser),
         ],
       },
@@ -298,7 +349,7 @@ function buildLessonPlanDocx(doc, isFreeUser) {
   });
 }
 
-function buildSchemeDocx(doc, isFreeUser) {
+function buildSchemeDocx(doc, isFreeUser, crestAsset) {
   const m = doc.meta;
   return new Document({
     sections: [
@@ -310,6 +361,7 @@ function buildSchemeDocx(doc, isFreeUser) {
           },
         },
         children: [
+          ...crestParagraph(crestAsset),
           p(m.schoolName.toUpperCase(), { align: AlignmentType.CENTER, bold: true, size: 28, after: 20 }),
           p(`TERMLY SCHEME OF LEARNING — ${m.subject.toUpperCase()} (${m.className})`, {
             align: AlignmentType.CENTER,
@@ -357,7 +409,7 @@ function buildSchemeDocx(doc, isFreeUser) {
               ),
             ],
           }),
-          ...vettingSignatureBlock(false),
+          ...vettingSignatureBlock(false, m.headteacherName),
           ...watermarkParagraph(isFreeUser),
         ],
       },
@@ -365,20 +417,41 @@ function buildSchemeDocx(doc, isFreeUser) {
   });
 }
 
-function buildExamDocx(doc, isFreeUser) {
+function buildExamDocx(doc, isFreeUser, crestAsset, diagramMap = {}) {
   const m = doc.meta;
   const letters = ['A', 'B', 'C', 'D'];
 
   const objParagraphs = doc.objectives.flatMap((q) => [
     p(`${q.number}. ${q.question}`, { bold: true, size: 21, before: 100, after: 30 }),
+    ...(q.diagram && (q.diagram.placement || 'question') !== 'marking_scheme'
+      ? diagramParagraph(diagramMap[`obj_${q.number}`])
+      : []),
     ...q.options.map((opt, idx) => p(`    ${letters[idx]}. ${opt}`, { size: 20, after: 20 })),
   ]);
 
-  const theoryParagraphs = doc.theory.flatMap((q) => [
-    p(`QUESTION ${q.number} (${q.marks} Marks)`, { bold: true, size: 21, before: 140, after: 30 }),
-    p(q.prompt, { size: 20, after: 40 }),
-    ...q.parts.map((pt) => p(`    ${pt}`, { size: 20, after: 30 })),
-  ]);
+  const theoryParagraphs = doc.theory.flatMap((q) => {
+    const placement = q.diagram?.placement || 'question';
+    const qVisual = q.diagram
+      ? placement === 'marking_scheme'
+        ? [
+            p('[ Candidate Diagram Space — Draw and label your diagram neatly below ]', {
+              italics: true,
+              size: 18,
+              color: '64748B',
+              before: 60,
+              after: 180,
+            }),
+          ]
+        : diagramParagraph(diagramMap[`theory_${q.number}`])
+      : [];
+
+    return [
+      p(`QUESTION ${q.number} (${q.marks} Marks)`, { bold: true, size: 21, before: 140, after: 30 }),
+      p(q.prompt, { size: 20, after: 40 }),
+      ...qVisual,
+      ...q.parts.map((pt) => p(`    ${pt}`, { size: 20, after: 30 })),
+    ];
+  });
 
   const markingSchemeParagraphs = [
     new Paragraph({ children: [new PageBreak()] }),
@@ -400,10 +473,18 @@ function buildExamDocx(doc, isFreeUser) {
       p(`${q.number}. ${q.answer}  —  ${q.explanation}`, { size: 19, after: 25 })
     ),
     p('SECTION B — THEORY MARKING GUIDE', { bold: true, size: 22, before: 160, after: 60 }),
-    ...doc.theory.flatMap((q) => [
-      p(`Question ${q.number} (${q.marks} Marks):`, { bold: true, size: 20, before: 80, after: 25 }),
-      ...q.markingGuide.map((line) => p(`  • ${line}`, { size: 19, after: 20 })),
-    ]),
+    ...doc.theory.flatMap((q) => {
+      const placement = q.diagram?.placement || 'question';
+      const msVisual =
+        q.diagram && (placement === 'marking_scheme' || placement === 'both')
+          ? diagramParagraph(diagramMap[`theory_${q.number}`])
+          : [];
+      return [
+        p(`Question ${q.number} (${q.marks} Marks):`, { bold: true, size: 20, before: 80, after: 25 }),
+        ...msVisual,
+        ...q.markingGuide.map((line) => p(`  • ${line}`, { size: 19, after: 20 })),
+      ];
+    }),
   ];
 
   return new Document({
@@ -413,6 +494,7 @@ function buildExamDocx(doc, isFreeUser) {
           page: { margin: { top: 720, bottom: 720, left: 820, right: 820 } },
         },
         children: [
+          ...crestParagraph(crestAsset),
           p(m.schoolName.toUpperCase(), { align: AlignmentType.CENTER, bold: true, size: 28, after: 20 }),
           p(m.term.toUpperCase(), { align: AlignmentType.CENTER, bold: true, size: 22, after: 20 }),
           p(`${m.subject.toUpperCase()}  ·  ${m.className.toUpperCase()}`, {
@@ -460,14 +542,49 @@ export async function downloadDocumentAsDocx(doc, isFreeUser = true) {
   let wordDoc;
   let filename = 'LearningPad-Document.docx';
 
+  // Convert optional uploaded School Crest to PNG bytes
+  const crestAsset = doc?.meta?.schoolCrestUrl
+    ? await imageUrlToPngBytes(doc.meta.schoolCrestUrl)
+    : null;
+
   if (doc.docType === 'scheme') {
-    wordDoc = buildSchemeDocx(doc, isFreeUser);
+    wordDoc = buildSchemeDocx(doc, isFreeUser, crestAsset);
     filename = `Scheme-${doc.meta.className}-${doc.meta.subject}-${doc.meta.term}.docx`;
   } else if (doc.docType === 'exam') {
-    wordDoc = buildExamDocx(doc, isFreeUser);
+    // Rasterize any mathematical/science SVG diagrams to crisp PNGs for Word embedding
+    const diagramMap = {};
+    const rasterTasks = [];
+    (doc.objectives || []).forEach((q) => {
+      if (q.diagram) {
+        const svg = renderDiagramSvg(q.diagram);
+        if (svg) {
+          rasterTasks.push(
+            svgStringToPngBytes(svg).then((png) => {
+              if (png) diagramMap[`obj_${q.number}`] = png;
+            })
+          );
+        }
+      }
+    });
+    (doc.theory || []).forEach((q) => {
+      if (q.diagram) {
+        const svg = renderDiagramSvg(q.diagram);
+        if (svg) {
+          rasterTasks.push(
+            svgStringToPngBytes(svg).then((png) => {
+              if (png) diagramMap[`theory_${q.number}`] = png;
+            })
+          );
+        }
+      }
+    });
+    if (rasterTasks.length) {
+      await Promise.all(rasterTasks);
+    }
+    wordDoc = buildExamDocx(doc, isFreeUser, crestAsset, diagramMap);
     filename = `Exam-${doc.meta.className}-${doc.meta.subject}.docx`;
   } else {
-    wordDoc = buildLessonPlanDocx(doc, isFreeUser);
+    wordDoc = buildLessonPlanDocx(doc, isFreeUser, crestAsset);
     filename = `LessonPlan-${doc.meta.className}-${doc.meta.subject}-${doc.meta.weekNumber}.docx`;
   }
 

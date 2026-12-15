@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { downloadDocumentAsDocx } from '../lib/docxExporter';
 import { refineDocument } from '../lib/generatorEngine';
+import DiagramRenderer from './DiagramRenderer';
 
 function EditableText({ value, onChange, className = '', multiline = false }) {
   return (
@@ -359,6 +360,13 @@ function LessonPlanSheet({ doc, isShs, isFreeUser, onMetaChange, onDayChange }) 
   return (
     <div className="space-y-5 text-[#132620]">
       <div className="border-b-4 border-double border-[#132620] pb-3 text-center">
+        {m.schoolCrestUrl && (
+          <img
+            src={m.schoolCrestUrl}
+            alt="School Crest"
+            className="mx-auto mb-2 h-14 w-14 object-contain"
+          />
+        )}
         <EditableText
           value={m.schoolName}
           onChange={(v) => onMetaChange('schoolName', v)}
@@ -666,7 +674,7 @@ function LessonPlanSheet({ doc, isShs, isFreeUser, onMetaChange, onDayChange }) 
         </table>
       </div>
 
-      <VettingBox isShs={isShs} />
+      <VettingBox isShs={isShs} headteacherName={m.headteacherName} />
       {isFreeUser && <PreviewWatermark />}
     </div>
   );
@@ -677,6 +685,13 @@ function SchemeSheet({ doc, isFreeUser, onMetaChange, onWeekChange }) {
   return (
     <div className="space-y-5 text-[#132620]">
       <div className="border-b-4 border-double border-[#132620] pb-3 text-center">
+        {m.schoolCrestUrl && (
+          <img
+            src={m.schoolCrestUrl}
+            alt="School Crest"
+            className="mx-auto mb-2 h-14 w-14 object-contain"
+          />
+        )}
         <EditableText
           value={m.schoolName}
           onChange={(v) => onMetaChange('schoolName', v)}
@@ -731,7 +746,7 @@ function SchemeSheet({ doc, isFreeUser, onMetaChange, onWeekChange }) {
         </table>
       </div>
 
-      <VettingBox isShs={false} />
+      <VettingBox isShs={false} headteacherName={m.headteacherName} />
       {isFreeUser && <PreviewWatermark />}
     </div>
   );
@@ -750,6 +765,13 @@ function ExamSheet({
   return (
     <div className="space-y-6 text-[#132620]">
       <div className="border-b-4 border-double border-[#132620] pb-4 text-center">
+        {m.schoolCrestUrl && (
+          <img
+            src={m.schoolCrestUrl}
+            alt="School Crest"
+            className="mx-auto mb-2 h-14 w-14 object-contain"
+          />
+        )}
         <EditableText
           value={m.schoolName}
           onChange={(v) => onMetaChange('schoolName', v)}
@@ -787,6 +809,7 @@ function ExamSheet({
                   className="flex-1"
                 />
               </div>
+              {q.diagram && <DiagramRenderer diagram={q.diagram} context="question" />}
               <div className="mt-1 grid gap-1 pl-5 sm:grid-cols-2">
                 {(q.options || []).map((opt, idx) => (
                   <p key={idx} className="text-[#36443F]">
@@ -815,6 +838,7 @@ function ExamSheet({
                 onChange={(v) => onTheoryChange(qIdx, 'prompt', v)}
                 className="mt-0.5 text-[#2B3B35]"
               />
+              {q.diagram && <DiagramRenderer diagram={q.diagram} context="question" />}
               <div className="mt-1.5 space-y-1 pl-4 text-[#36443F]">
                 {(q.parts || []).map((pt, i) => (
                   <p key={i}>{pt}</p>
@@ -865,6 +889,9 @@ function ExamSheet({
                     <p className="font-bold">
                       Question {q.number} ({q.marks} Marks)
                     </p>
+                    {q.diagram && (
+                      <DiagramRenderer diagram={q.diagram} context="marking_scheme" />
+                    )}
                     <ul className="mt-1 list-disc space-y-1 pl-5 text-[#36443F]">
                       {(q.markingGuide || []).map((line, i) => (
                         <li key={i}>{line}</li>
@@ -883,11 +910,15 @@ function ExamSheet({
   );
 }
 
-function VettingBox({ isShs }) {
+function VettingBox({ isShs, headteacherName = '' }) {
   return (
     <div className="lp-avoid-break border border-[#3B4A44] bg-[#F8F5EE] p-3.5 text-xs text-[#132620]">
       <p className="font-bold uppercase tracking-wider">
-        {isShs ? 'HOD / Academic Supervisor Vetting' : 'Headteacher / SISO Vetting'}
+        {headteacherName
+          ? `${isShs ? 'HOD / Academic Supervisor' : 'Headteacher / SISO'}: ${headteacherName}`
+          : isShs
+            ? 'HOD / Academic Supervisor Vetting'
+            : 'Headteacher / SISO Vetting'}
       </p>
       <p className="mt-2">
         Remarks: ____________________________________________________________________________

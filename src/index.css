@@ -1,17 +1,36 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --lp-bg: #F5F7FA;
+  --lp-surface: #FFFFFF;
+  --lp-subtle: #F1F5F9;
+  --lp-border: #E2E8F0;
+  --lp-text: #0F172A;
+  --lp-muted: #526072;
+}
+
+.dark {
+  --lp-bg: #0B1117;
+  --lp-surface: #121B24;
+  --lp-subtle: #18232F;
+  --lp-border: #243242;
+  --lp-text: #F1F5F9;
+  --lp-muted: #94A3B8;
+}
 
 @layer base {
   html,
   body {
     font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
-    background-color: #F5F7FA;
-    color: #0F172A;
+    background-color: var(--lp-bg);
+    color: var(--lp-text);
     -webkit-tap-highlight-color: transparent;
     scroll-behavior: smooth;
+    transition: background-color 200ms ease, color 200ms ease;
   }
 }
 
-/* Bold, crisp modern geometric display font (replaces thin serif everywhere) */
 .lp-display,
 .lp-serif {
   font-family: 'Bricolage Grotesque', 'Plus Jakarta Sans', sans-serif;
@@ -23,51 +42,107 @@
   font-family: 'JetBrains Mono', monospace;
 }
 
-/* Crisp modern canvas with soft emerald, amber & cobalt architectural glow + geometric dot grid */
+/* Crisp daylight / calm Sunday-night obsidian canvas */
 .lp-desk-surface {
-  background-color: #F5F7FA;
+  background-color: var(--lp-bg);
   background-image:
-    radial-gradient(circle at 8% 0%, rgba(16, 185, 129, 0.11), transparent 36%),
-    radial-gradient(circle at 92% 4%, rgba(37, 99, 235, 0.10), transparent 38%),
-    radial-gradient(circle at 52% 28%, rgba(245, 158, 11, 0.07), transparent 44%),
-    radial-gradient(rgba(15, 23, 42, 0.06) 0.85px, transparent 0.85px);
-  background-size: 100% 100%, 100% 100%, 100% 100%, 24px 24px;
+    radial-gradient(circle at 10% 0%, rgba(16, 185, 129, 0.08), transparent 36%),
+    radial-gradient(circle at 92% 4%, rgba(37, 99, 235, 0.08), transparent 36%),
+    radial-gradient(rgba(15, 23, 42, 0.055) 0.8px, transparent 0.8px);
+  background-size: 100% 100%, 100% 100%, 24px 24px;
 }
 
-/* Subtle modern Ghanaian Kente-inspired geometric accent bar */
+.dark .lp-desk-surface {
+  background-image:
+    radial-gradient(circle at 12% 0%, rgba(16, 185, 129, 0.11), transparent 38%),
+    radial-gradient(circle at 90% 4%, rgba(37, 99, 235, 0.11), transparent 38%),
+    radial-gradient(rgba(148, 163, 184, 0.08) 0.8px, transparent 0.8px);
+}
+
+/* Subtle modern Ghanaian geometric top bar */
 .lp-geo-ribbon {
-  height: 4px;
+  height: 3.5px;
   background: repeating-linear-gradient(
     90deg,
     #0B4F3E 0px,
     #0B4F3E 44px,
     #F59E0B 44px,
-    #F59E0B 66px,
-    #2563EB 66px,
-    #2563EB 96px,
-    #EA580C 96px,
-    #EA580C 114px
+    #F59E0B 64px,
+    #2563EB 64px,
+    #2563EB 92px,
+    #EA580C 92px,
+    #EA580C 110px
   );
 }
 
-/* Crisp elevated physical A4 paper sheet */
+/* Printable A4 paper always remains crisp white stationery */
 .lp-paper {
   background-color: #FFFFFF;
+  color: #0F172A;
   border: 1px solid #E2E8F0;
   box-shadow:
     0 1px 2px rgba(15, 23, 42, 0.04),
-    0 14px 36px -14px rgba(15, 23, 42, 0.12),
-    0 28px 60px -28px rgba(11, 79, 62, 0.10);
+    0 14px 36px -14px rgba(15, 23, 42, 0.14);
+}
+.dark .lp-paper {
+  border-color: #2B3B4B;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.35),
+    0 20px 50px -20px rgba(0, 0, 0, 0.65);
 }
 
-/* Modern luminous control surface */
+/* Theme-aware UI card surface */
 .lp-panel {
-  background: rgba(255, 255, 255, 0.94);
-  backdrop-filter: blur(14px);
-  border: 1px solid #E2E8F0;
+  background-color: var(--lp-surface);
+  border: 1px solid var(--lp-border);
   box-shadow:
     0 1px 2px rgba(15, 23, 42, 0.04),
-    0 12px 32px -18px rgba(15, 23, 42, 0.14);
+    0 10px 28px -18px rgba(15, 23, 42, 0.14);
+}
+.dark .lp-panel {
+  box-shadow: 0 12px 32px -18px rgba(0, 0, 0, 0.55);
+}
+
+/* Clean dark-mode adaptation for studio inputs & segmented controls */
+.dark .lp-panel input:not([type='file']):not([type='checkbox']),
+.dark .lp-panel select,
+.dark .lp-panel textarea {
+  background-color: #0D151D !important;
+  color: #F1F5F9 !important;
+  border-color: #2A3A4B !important;
+}
+.dark .lp-panel input::placeholder,
+.dark .lp-panel textarea::placeholder {
+  color: #64748B !important;
+}
+.dark .lp-panel label {
+  color: #94A3B8;
+}
+
+/* Reusable theme-aware inputs & labels */
+.lp-label {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--lp-muted);
+}
+
+.lp-input {
+  width: 100%;
+  border-radius: 0.65rem;
+  border: 1px solid var(--lp-border);
+  background-color: var(--lp-bg);
+  color: var(--lp-text);
+  padding: 0.6rem 0.8rem;
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+.lp-input:focus {
+  border-color: #0F6B54;
+  box-shadow: 0 0 0 3px rgba(15, 107, 84, 0.14);
 }
 
 /* Direct-edit affordance on the paper sheet */
@@ -108,8 +183,10 @@
 
 /* Clean A4 Print / Save-to-PDF Styling */
 @media print {
+  html,
   body {
     background: #ffffff !important;
+    color: #000000 !important;
   }
   body * {
     visibility: hidden !important;

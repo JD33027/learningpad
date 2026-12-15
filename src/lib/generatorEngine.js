@@ -333,6 +333,12 @@ export async function generateDocument(docType, input) {
         });
         if (!error && data?.document) {
           const doc = data.document;
+          if (doc.meta) {
+            if (input.schoolCrestUrl) doc.meta.schoolCrestUrl = input.schoolCrestUrl;
+            if (input.headteacherName) doc.meta.headteacherName = input.headteacherName;
+            if (input.circuit) doc.meta.circuit = input.circuit;
+            if (input.staffId) doc.meta.staffId = input.staffId;
+          }
           if (doc.docType === 'exam' && doc.meta) {
             const objMarks = Array.isArray(doc.objectives) ? doc.objectives.length : 0;
             const theoryMarks = Array.isArray(doc.theory)

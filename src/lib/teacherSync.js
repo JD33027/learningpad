@@ -89,12 +89,22 @@ export async function loadTeacherCloudState(user, localFallback) {
     const insertPayload = {
       user_id: user.id,
       email: (user.email || '').toLowerCase(),
+      title: localFallback.profile.title || '',
       full_name: displayName,
+      staff_id: localFallback.profile.staffId || '',
+      phone: localFallback.profile.phone || '',
       school_name: localFallback.profile.schoolName || 'Ghana Basic / Senior High School',
+      school_crest_url: localFallback.profile.schoolCrestUrl || '',
+      region: localFallback.profile.region || 'Greater Accra',
       district: localFallback.profile.district || 'Accra Metro Education Directorate',
+      circuit: localFallback.profile.circuit || '',
+      headteacher_name: localFallback.profile.headteacherName || '',
       default_level: localFallback.profile.defaultLevel || 'jhs',
       default_class: localFallback.profile.defaultClass || 'Basic 7 (JHS 1)',
+      default_subject: localFallback.profile.defaultSubject || 'Integrated Science',
       class_size: Math.min(250, Math.max(5, Number(localFallback.profile.classSize) || 40)),
+      academic_year: localFallback.profile.academicYear || '2026 / 2027',
+      current_term: localFallback.profile.currentTerm || 'Term 1',
       credits_balance: Math.max(2, Number(localFallback.credits) || 2),
       is_paid_member: Boolean(localFallback.hasPaid),
     };
@@ -140,8 +150,8 @@ export async function loadTeacherCloudState(user, localFallback) {
     }
   }
 
-  // Parallel fetches: cloud docs, referral count, admin status
-  const [docsRes, refsRes, adminRes] = await Promise.all([
+  // Parallel fetches: cloud docs, referral count, admin status, personal transactions
+  const [docsRes, refsRes, adminRes, txRes] = await Promise.all([
     supabase
       .from('generated_documents')
       .select('id, payload, created_at')
@@ -153,6 +163,12 @@ export async function loadTeacherCloudState(user, localFallback) {
       .select('id', { count: 'exact', head: true })
       .eq('referrer_user_id', user.id),
     supabase.rpc('is_learningpad_admin'),
+    supabase
+      .from('credit_transactions')
+      .select('*')
+      .eq('user_id', user.id)
+      .order('created_at', { ascending: false })
+      .limit(20),
   ]);
 
   const cloudDocs = (docsRes.data || [])
@@ -166,12 +182,22 @@ export async function loadTeacherCloudState(user, localFallback) {
 
   return {
     profile: {
-      schoolName: profileRow.school_name || localFallback.profile.schoolName,
+      title: profileRow.title || '',
       teacherName: profileRow.full_name || localFallback.profile.teacherName,
+      staffId: profileRow.staff_id || '',
+      phone: profileRow.phone || '',
+      schoolName: profileRow.school_name || localFallback.profile.schoolName,
+      schoolCrestUrl: profileRow.school_crest_url || '',
+      region: profileRow.region || 'Greater Accra',
       district: profileRow.district || localFallback.profile.district,
+      circuit: profileRow.circuit || '',
+      headteacherName: profileRow.headteacher_name || '',
       defaultLevel: profileRow.default_level || 'jhs',
       defaultClass: profileRow.default_class || 'Basic 7 (JHS 1)',
+      defaultSubject: profileRow.default_subject || 'Integrated Science',
       classSize: String(profileRow.class_size || 40),
+      academicYear: profileRow.academic_year || '2026 / 2027',
+      currentTerm: profileRow.current_term || 'Term 1',
       email: user.email || profileRow.email || localFallback.profile.email || '',
     },
     credits: Number(profileRow.credits_balance ?? 2),
@@ -180,6 +206,7 @@ export async function loadTeacherCloudState(user, localFallback) {
     referralCount: Number(refsRes.count || 0),
     referralClaimedBonus,
     isAdmin: Boolean(adminRes.data),
+    transactions: txRes.data || [],
     library: cloudDocs,
   };
 }
@@ -189,12 +216,22 @@ export async function saveTeacherProfileCloud(user, profile) {
   await supabase
     .from('teacher_profiles')
     .update({
+      title: profile.title || '',
       full_name: profile.teacherName || '',
+      staff_id: profile.staffId || '',
+      phone: profile.phone || '',
       school_name: profile.schoolName || '',
+      school_crest_url: profile.schoolCrestUrl || '',
+      region: profile.region || 'Greater Accra',
       district: profile.district || '',
+      circuit: profile.circuit || '',
+      headteacher_name: profile.headteacherName || '',
       default_level: profile.defaultLevel || 'jhs',
       default_class: profile.defaultClass || 'Basic 7 (JHS 1)',
+      default_subject: profile.defaultSubject || 'Integrated Science',
       class_size: Math.min(250, Math.max(5, Number(profile.classSize) || 40)),
+      academic_year: profile.academicYear || '2026 / 2027',
+      current_term: profile.currentTerm || 'Term 1',
     })
     .eq('user_id', user.id);
 }

@@ -22,6 +22,9 @@ import {
   ShieldCheck,
   PenLine,
   Smartphone,
+  Sun,
+  Moon,
+  UserCog,
 } from 'lucide-react';
 import {
   EDUCATION_LEVELS,
@@ -45,11 +48,13 @@ import {
   updateDocumentCloud,
   deleteDocumentCloud,
   recordMoMoTransactionCloud,
+  signOutTeacher,
 } from './lib/teacherSync';
 import DocumentPreview from './components/DocumentPreview';
 import LivePaperBlueprint from './components/LivePaperBlueprint';
 import PricingModal from './components/PricingModal';
 import TeacherProfileModal from './components/TeacherProfileModal';
+import TeacherProfilePage from './components/TeacherProfilePage';
 import AuthModal from './components/AuthModal';
 import AdminDashboard from './components/AdminDashboard';
 import LegalPage from './components/LegalPage';
@@ -59,15 +64,26 @@ const STORAGE_KEYS = {
   credits: 'learningpad_gh_credits_v1',
   paid: 'learningpad_gh_paid_v1',
   library: 'learningpad_gh_library_v1',
+  theme: 'learningpad_gh_theme_v1',
 };
 
 const DEFAULT_PROFILE = {
+  title: '',
   schoolName: 'Accra Model Municipal Basic & JHS',
+  schoolCrestUrl: '',
   teacherName: 'Class Teacher',
+  staffId: '',
+  phone: '',
+  region: 'Greater Accra',
   district: 'Accra Metro Education Directorate',
+  circuit: '',
+  headteacherName: '',
   defaultLevel: 'jhs',
   defaultClass: 'Basic 7 (JHS 1)',
+  defaultSubject: 'Integrated Science',
   classSize: '42',
+  academicYear: '2026 / 2027',
+  currentTerm: 'Term 1',
   email: '',
 };
 
@@ -105,7 +121,17 @@ export default function App() {
   const [isAdmin, setIsAdmin] = useState(false);
   const [referralCode, setReferralCode] = useState('');
   const [referralCount, setReferralCount] = useState(0);
+  const [myTransactions, setMyTransactions] = useState([]);
   const [pendingRefBanner, setPendingRefBanner] = useState('');
+  const [theme, setTheme] = useState(() => {
+    try {
+      const saved = localStorage.getItem(STORAGE_KEYS.theme);
+      if (saved === 'dark' || saved === 'light') return saved;
+    } catch {
+      /* ignore */
+    }
+    return 'light';
+  });
   const [isAdminRoute, setIsAdminRoute] = useState(() =>
     window.location.pathname.startsWith('/admin')
   );
@@ -185,6 +211,11 @@ export default function App() {
     localStorage.setItem(STORAGE_KEYS.library, JSON.stringify(library));
   }, [library]);
 
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEYS.theme, theme);
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+  }, [theme]);
+
   // Capture ?ref=CODE on initial landing & listen for browser back/forward on /admin
   useEffect(() => {
     const ref = captureReferralCodeFromUrl();
@@ -228,6 +259,7 @@ export default function App() {
           setReferralCode(cloud.referralCode || '');
           setReferralCount(cloud.referralCount || 0);
           setIsAdmin(Boolean(cloud.isAdmin));
+          setMyTransactions(cloud.transactions || []);
           if (cloud.referralClaimedBonus > 0) {
             setPendingRefBanner('');
             showToast(
@@ -394,10 +426,15 @@ export default function App() {
 
     setIsGenerating(true);
     try {
+      const fullTeacherName = [profile.title, profile.teacherName].filter(Boolean).join(' ').trim();
       const generated = await generateDocument(docType, {
         ...payload,
         schoolName: profile.schoolName,
-        teacherName: profile.teacherName,
+        schoolCrestUrl: profile.schoolCrestUrl,
+        teacherName: fullTeacherName || profile.teacherName,
+        headteacherName: profile.headteacherName,
+        staffId: profile.staffId,
+        circuit: profile.circuit,
         district: profile.district,
         classSize: profile.classSize,
       });
@@ -583,7 +620,14 @@ export default function App() {
       label: `Library (${library.length})`,
       short: 'Library',
       icon: FolderOpen,
-      pillClass: 'bg-slate-800',
+      pillClass: 'bg-slate-800 dark:bg-slate-700',
+    },
+    {
+      id: 'profile',
+      label: 'Profile',
+      short: 'Profile',
+      icon: UserCog,
+      pillClass: 'bg-teal-700',
     },
   ];
 
@@ -606,7 +650,10 @@ export default function App() {
           referralCount={referralCount}
           isAdmin={isAdmin}
           onOpenAdmin={openAdminRoute}
-          onOpenProfile={() => setProfileOpen(true)}
+          onOpenProfile={() => {
+          setActiveDoc(null);
+          setActiveTab('profile');
+        }}
           onOpenPricing={() => setPricingOpen(true)}
           onSignedOut={() => {
             setUser(null);
@@ -618,34 +665,37 @@ export default function App() {
   }
 
   return (
-    <div className="lp-desk-surface min-h-screen text-slate-900">
+    <div className="lp-desk-surface min-h-screen text-[var(--lp-text)]">
       {/* Crisp Modern Ghanaian Geometric Top Accent Ribbon */}
       <div className="no-print lp-geo-ribbon w-full" />
 
-      {/* Modern Luminous Masthead */}
-      <header className="no-print sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
+      {/* Modern Adaptive Masthead (Light + Dark) */}
+      <header className="no-print sticky top-0 z-40 border-b border-[var(--lp-border)] bg-[var(--lp-surface)]/92 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 py-2.5 sm:px-6 sm:py-3">
           {/* Brand Crest & Modern Bold Wordmark */}
           <button
             type="button"
-            onClick={() => setActiveDoc(null)}
-            className="flex items-center gap-2.5 text-left"
+            onClick={() => {
+              setActiveDoc(null);
+              if (activeTab === 'profile') setActiveTab('lesson');
+            }}
+            className="flex items-center gap-2 text-left sm:gap-2.5"
           >
             <img
               src="/logo.png"
               alt="LearningPad GH"
-              className="h-9 w-9 rounded-xl border border-emerald-900/20 object-cover shadow-xs"
+              className="h-8 w-8 rounded-xl border border-emerald-900/20 object-cover shadow-xs sm:h-9 sm:w-9"
             />
             <div className="leading-none">
               <div className="flex items-center gap-1.5">
-                <span className="lp-display block text-[19px] leading-none text-slate-900">
+                <span className="lp-display block text-[17px] leading-none text-[var(--lp-text)] sm:text-[19px]">
                   LearningPad
                 </span>
-                <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">
+                <span className="rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                   GH
                 </span>
               </div>
-              <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+              <span className="mt-0.5 hidden text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--lp-muted)] sm:block">
                 GES · NaCCA Studio
               </span>
             </div>
@@ -653,7 +703,7 @@ export default function App() {
 
           {/* Desktop Center Navigation (Color-Coded Sliding Spring Pill) */}
           <nav
-            className="hidden items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/90 p-1 lg:flex"
+            className="hidden items-center gap-1 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-1 lg:flex"
             aria-label="Primary tools"
           >
             {navItems.map((item) => {
@@ -666,8 +716,8 @@ export default function App() {
                     setActiveDoc(null);
                     setActiveTab(item.id);
                   }}
-                  className={`relative rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
-                    active ? 'text-white' : 'text-slate-600 hover:text-slate-900'
+                  className={`relative rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                    active ? 'text-white' : 'text-[var(--lp-muted)] hover:text-[var(--lp-text)]'
                   }`}
                 >
                   {active && (
@@ -683,34 +733,39 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right Desk Actions */}
-          <div className="flex items-center gap-2">
-            <button
+          {/* Right Desk Actions: Theme Toggle + Account + Credits */}
+          <div className="flex items-center gap-1.5 sm:gap-2">
+            <motion.button
+              whileTap={{ scale: 0.92 }}
               type="button"
-              onClick={() => setProfileOpen(true)}
-              className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50/50 sm:inline-flex"
-              title="Set your School & Teacher Name"
+              onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+              aria-label="Toggle dark and light theme"
+              title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--lp-border)] bg-[var(--lp-bg)] text-[var(--lp-muted)] transition hover:text-[var(--lp-text)] sm:h-9 sm:w-9"
             >
-              <School className="h-3.5 w-3.5 text-emerald-700" />
-              <span className="max-w-[130px] truncate">{profile.schoolName}</span>
-            </button>
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4 text-amber-400" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </motion.button>
 
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-bg)] px-2.5 py-1.5 text-xs font-semibold text-[var(--lp-text)] transition hover:border-emerald-600/50 sm:px-3"
               title={user ? `Signed in as ${user.email}` : 'Sign in to sync your notes'}
             >
               {user ? (
                 <>
                   <span className="h-2 w-2 rounded-full bg-emerald-500" />
-                  <span className="max-w-[90px] truncate">
+                  <span className="max-w-[78px] truncate sm:max-w-[100px]">
                     {(profile.teacherName || user.email || 'Teacher').split(' ')[0]}
                   </span>
                 </>
               ) : (
                 <>
-                  <User className="h-3.5 w-3.5 text-slate-500" />
+                  <User className="h-3.5 w-3.5 text-[var(--lp-muted)]" />
                   <span>Sign In</span>
                 </>
               )}
@@ -720,12 +775,11 @@ export default function App() {
               whileTap={{ scale: 0.96 }}
               type="button"
               onClick={() => setPricingOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0B4F3E] to-[#0F6B54] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:brightness-110"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800"
             >
               <span className="h-2 w-2 rounded-full bg-amber-400" />
-              <span>
-                {credits} {credits === 1 ? 'Credit' : 'Credits'}
-              </span>
+              <span>{credits}</span>
+              <span className="hidden sm:inline">{credits === 1 ? 'Credit' : 'Credits'}</span>
             </motion.button>
           </div>
         </div>
@@ -774,118 +828,127 @@ export default function App() {
           />
         ) : (
           <div className="space-y-6">
-            {/* Modern Geometric Hero Showcase + Embedded Quick-Draft Bar */}
-            <section className="relative overflow-hidden rounded-3xl bg-[#093A2E] p-5 text-white shadow-lg sm:p-7">
-              {/* Crisp Architectural Geometric SVG Overlay */}
-              <svg
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 h-full w-full opacity-25"
-                viewBox="0 0 900 360"
-                fill="none"
-                preserveAspectRatio="xMidYMid slice"
-              >
-                <circle cx="760" cy="40" r="170" stroke="#F59E0B" strokeWidth="1.5" strokeDasharray="6 8" />
-                <circle cx="820" cy="310" r="130" stroke="#38BDF8" strokeWidth="1.5" />
-                <path d="M-40 320 L180 100 L310 230 L520 20" stroke="#34D399" strokeWidth="1.2" opacity="0.55" />
-                <rect x="34" y="26" width="52" height="52" rx="10" stroke="#F59E0B" strokeWidth="1.2" opacity="0.45" />
-                <circle cx="480" cy="330" r="70" fill="#10B981" opacity="0.18" />
-              </svg>
-
-              <div className="relative z-10 grid items-center gap-6 lg:grid-cols-[1.25fr_0.75fr]">
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
-                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                      Ghana GES · NaCCA · BECE &amp; WASSCE
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => setPricingOpen(true)}
-                      className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-400/20"
-                    >
-                      MoMo packs from GHS 5 →
-                    </button>
-                  </div>
-
-                  <div>
-                    <h1 className="lp-display text-3xl leading-[1.08] tracking-tight text-white sm:text-4xl lg:text-[42px]">
-                      Prepare your week&apos;s notes &amp; exams,{' '}
-                      <span className="text-amber-300">ready to print.</span>
-                    </h1>
-                    <p className="mt-2 max-w-xl text-xs leading-relaxed text-emerald-100/90 sm:text-sm">
-                      Type what you&apos;re teaching or pick your class in 3 taps. Download official editable Microsoft Word (.docx) &amp; PDF sheets formatted for Headteacher &amp; SISO vetting.
-                    </p>
-                  </div>
-
-                  {/* Crisp White Quick-Draft Search Bar */}
-                  <form
-                    onSubmit={handleQuickPromptSubmit}
-                    className="flex items-center gap-2 rounded-2xl border border-white/20 bg-white p-1.5 shadow-lg transition focus-within:ring-2 focus-within:ring-amber-400/70"
-                  >
-                    <input
-                      type="text"
-                      value={quickPrompt}
-                      onChange={(e) => setQuickPrompt(e.target.value)}
-                      placeholder='Type e.g. "B7 Science Week 4 Separation of Mixtures" or "SHS 1 Core Math"'
-                      className="w-full bg-transparent px-3.5 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm"
-                    />
-                    <motion.button
-                      whileTap={{ scale: 0.97 }}
-                      type="submit"
-                      disabled={!quickPrompt.trim() || isGenerating}
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-xs transition hover:brightness-105 disabled:opacity-45"
-                    >
-                      <span>Quick Draft</span>
-                      <CornerDownLeft className="h-3.5 w-3.5" />
-                    </motion.button>
-                  </form>
-
-                  {/* Quick-Try Chips */}
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] font-semibold text-emerald-200/80">Quick try:</span>
-                    {[
-                      'B7 Science Week 4 Separation of Mixtures',
-                      'SHS 1 Core Math Trigonometry',
-                      'JHS 2 Social Studies End of Term Exam',
-                    ].map((suggestion) => (
-                      <motion.button
-                        key={suggestion}
+            {/* De-AI'd Open Architectural Editorial Header (Compact Native App Strip on Mobile!) */}
+            {activeTab !== 'profile' && (
+              <section className="space-y-3 border-b border-[var(--lp-border)] pb-4 lg:pb-6">
+                <div className="grid items-center gap-6 lg:grid-cols-[1.3fr_0.7fr]">
+                  <div className="space-y-3">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700 dark:text-emerald-400">
+                        Ghana GES · NaCCA · BECE &amp; WASSCE
+                      </p>
+                      <button
                         type="button"
-                        whileHover={{ y: -1 }}
-                        whileTap={{ scale: 0.97 }}
-                        onClick={() => setQuickPrompt(suggestion)}
-                        className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-emerald-50 backdrop-blur-xs transition hover:border-amber-300/60 hover:bg-white/20"
+                        onClick={() => setActiveTab('profile')}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--lp-muted)] hover:text-emerald-700 dark:hover:text-emerald-400"
                       >
-                        {suggestion}
-                      </motion.button>
-                    ))}
-                  </div>
-                </div>
+                        <School className="h-3 w-3" />
+                        <span className="max-w-[150px] truncate">{profile.schoolName}</span>
+                      </button>
+                    </div>
 
-                {/* Right Editorial Ghanaian Teacher Visual Showcase */}
-                <div className="relative hidden lg:block">
-                  <div className="relative overflow-hidden rounded-2xl border-2 border-white/20 shadow-2xl">
-                    <img
-                      src="/images/hero-teacher.jpg"
-                      alt="Ghanaian educator preparing lesson notes with LearningPad GH"
-                      className="h-60 w-full object-cover object-center"
-                    />
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#093A2E]/85 via-transparent to-transparent" />
-                    <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between gap-2">
-                      <span className="rounded-lg bg-white/95 px-2.5 py-1 text-[11px] font-bold text-slate-900 shadow-xs">
-                        ✓ Editable Word (.docx) &amp; PDF
-                      </span>
-                      <span className="rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 shadow-xs">
-                        KG · Primary · JHS · SHS
-                      </span>
+                    <div className="hidden sm:block">
+                      <h1 className="lp-display text-3xl leading-[1.1] text-[var(--lp-text)] lg:text-[40px]">
+                        Official lesson notes &amp; exams, formatted for Microsoft Word.
+                      </h1>
+                      <p className="mt-1.5 max-w-xl text-sm text-[var(--lp-muted)]">
+                        Type what you&apos;re teaching or pick your class below. Includes NaCCA codes, diagrams, marking schemes, and Headteacher vetting lines.
+                      </p>
+                    </div>
+
+                    {/* Compact Native Quick-Draft Bar (Always visible on mobile + desktop) */}
+                    <form
+                      onSubmit={handleQuickPromptSubmit}
+                      className="lp-panel flex items-center gap-1.5 rounded-2xl p-1.5 transition focus-within:border-emerald-600"
+                    >
+                      <input
+                        type="text"
+                        value={quickPrompt}
+                        onChange={(e) => setQuickPrompt(e.target.value)}
+                        placeholder='Quick draft: "B7 Science Week 4" or "SHS 1 Math Exam"'
+                        className="w-full bg-transparent px-3 py-2 text-xs font-medium text-[var(--lp-text)] placeholder:text-[var(--lp-muted)] focus:outline-none sm:text-sm"
+                      />
+                      <motion.button
+                        whileTap={{ scale: 0.97 }}
+                        type="submit"
+                        disabled={!quickPrompt.trim() || isGenerating}
+                        className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-emerald-700 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-800 disabled:opacity-40 sm:px-4"
+                      >
+                        <span>Draft</span>
+                        <CornerDownLeft className="h-3.5 w-3.5" />
+                      </motion.button>
+                    </form>
+
+                    {/* Desktop-only subtle quick-try prompts (kept out of mobile for clean native density) */}
+                    <div className="hidden flex-wrap items-center gap-1.5 sm:flex">
+                      <span className="text-[11px] font-medium text-[var(--lp-muted)]">Try:</span>
+                      {[
+                        'B7 Science Week 4 Separation of Mixtures',
+                        'SHS 1 Core Math Bearings & Trigonometry Exam',
+                        'JHS 2 Social Studies 12-week Scheme',
+                      ].map((suggestion) => (
+                        <button
+                          key={suggestion}
+                          type="button"
+                          onClick={() => setQuickPrompt(suggestion)}
+                          className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-surface)] px-2.5 py-1 text-[11px] font-medium text-[var(--lp-muted)] transition hover:border-emerald-600/50 hover:text-[var(--lp-text)]"
+                        >
+                          {suggestion}
+                        </button>
+                      ))}
                     </div>
                   </div>
-                </div>
-              </div>
-            </section>
 
-            {/* LIBRARY VIEW (Full width when Library tab selected) */}
-            {activeTab === 'library' ? (
+                  {/* Clean Un-Badged Editorial Photograph (Desktop only — zero floating stickers!) */}
+                  <div className="hidden lg:block">
+                    <figure className="overflow-hidden rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-surface)] shadow-sm">
+                      <img
+                        src="/images/hero-teacher.jpg"
+                        alt="Ghanaian educator preparing lesson notes at a sunlit desk"
+                        className="h-48 w-full object-cover object-center"
+                      />
+                      <figcaption className="flex items-center justify-between border-t border-[var(--lp-border)] px-3.5 py-2 text-[11px] font-medium text-[var(--lp-muted)]">
+                        <span>KG · Primary · JHS · SHS (2024+)</span>
+                        <span className="font-semibold text-emerald-700 dark:text-emerald-400">
+                          Editable Word (.docx) &amp; PDF
+                        </span>
+                      </figcaption>
+                    </figure>
+                  </div>
+                </div>
+              </section>
+            )}
+
+            {/* DEDICATED FULL TEACHER PROFILE & SCHOOL STATIONERY PAGE */}
+            {activeTab === 'profile' ? (
+              <TeacherProfilePage
+                profile={profile}
+                user={user}
+                credits={credits}
+                hasPaid={hasPaid}
+                referralCode={referralCode}
+                referralCount={referralCount}
+                transactions={myTransactions}
+                isAdmin={isAdmin}
+                onSaveProfile={(updated) => {
+                  setProfile(updated);
+                  if (user) saveTeacherProfileCloud(user, updated);
+                  showToast('Teacher profile & school stationery saved.');
+                }}
+                onOpenAuth={() => setAuthOpen(true)}
+                onOpenPricing={() => setPricingOpen(true)}
+                onOpenAdmin={openAdminRoute}
+                onSignOut={async () => {
+                  await signOutTeacher();
+                  setUser(null);
+                  setIsAdmin(false);
+                  setReferralCode('');
+                  setReferralCount(0);
+                  setMyTransactions([]);
+                  showToast('Signed out of your LearningPad account.');
+                }}
+              />
+            ) : activeTab === 'library' ? (
               <section className="lp-paper rounded-xl p-5 sm:p-7">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E0D5] pb-4">
                   <div>
@@ -1874,73 +1937,72 @@ export default function App() {
               </div>
             )}
 
-            {/* Modern Visual Product Showcase Bento (Below the Studio Desk) */}
-            <section className="no-print mt-8 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-              <div className="grid items-center gap-6 p-5 sm:p-7 lg:grid-cols-[0.95fr_1.05fr]">
-                <div className="relative overflow-hidden rounded-2xl border border-slate-200">
-                  <img
-                    src="/images/desk-mockup.jpg"
-                    alt="Printed official GES Lesson Plan and Exam sheets beside phone and laptop"
-                    className="h-56 w-full object-cover sm:h-64"
-                  />
-                  <div className="absolute bottom-3 left-3 rounded-lg bg-slate-900/85 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-xs">
-                    Real Microsoft Word (.docx) Tables — Zero Re-Typing
+            {/* Visual Product Showcase Strip (Hidden on compact mobile for native app feel; shown on tablet/desktop!) */}
+            {activeTab !== 'profile' && (
+              <section className="no-print lp-panel mt-8 hidden overflow-hidden rounded-3xl md:block">
+                <div className="grid items-center gap-6 p-5 sm:p-7 lg:grid-cols-[0.95fr_1.05fr]">
+                  <div className="overflow-hidden rounded-2xl border border-[var(--lp-border)]">
+                    <img
+                      src="/images/desk-mockup.jpg"
+                      alt="Printed official GES Lesson Plan and Exam sheets beside phone and laptop"
+                      className="h-56 w-full object-cover sm:h-64"
+                    />
+                  </div>
+
+                  <div className="space-y-4">
+                    <div>
+                      <span className="inline-block rounded-full bg-blue-500/10 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-700 dark:text-blue-300">
+                        Built for Ghanaian Classrooms
+                      </span>
+                      <h2 className="lp-display mt-2 text-2xl text-[var(--lp-text)] sm:text-3xl">
+                        From your phone on Sunday night to crisp printouts on Monday morning.
+                      </h2>
+                    </div>
+
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 p-3.5">
+                        <ShieldCheck className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
+                        <p className="mt-2 text-xs font-bold text-[var(--lp-text)]">
+                          GES &amp; Vector Diagrams
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--lp-muted)]">
+                          3-Phase Basic/JHS, New SHS Planners &amp; real WAEC geometry/bearing diagrams in Word.
+                        </p>
+                      </div>
+
+                      <div className="rounded-2xl border border-blue-500/20 bg-blue-500/5 p-3.5">
+                        <PenLine className="h-5 w-5 text-blue-600 dark:text-blue-400" />
+                        <p className="mt-2 text-xs font-bold text-[var(--lp-text)]">
+                          Edit Right on Paper
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--lp-muted)]">
+                          Tap any activity or exam question to tweak it before downloading Word (.docx).
+                        </p>
+                      </div>
+
+                      <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-3.5">
+                        <Smartphone className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+                        <p className="mt-2 text-xs font-bold text-[var(--lp-text)]">
+                          Cloud Sync &amp; MoMo
+                        </p>
+                        <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--lp-muted)]">
+                          Open your saved library &amp; school crest at any printing café. Top up from GHS 5.
+                        </p>
+                      </div>
+                    </div>
                   </div>
                 </div>
-
-                <div className="space-y-4">
-                  <div>
-                    <span className="inline-block rounded-full bg-blue-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-700">
-                      Built for Ghanaian Classrooms
-                    </span>
-                    <h2 className="lp-display mt-2 text-2xl text-slate-900 sm:text-3xl">
-                      From your phone on Sunday night to crisp printouts on Monday morning.
-                    </h2>
-                  </div>
-
-                  <div className="grid gap-3 sm:grid-cols-3">
-                    <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3.5">
-                      <ShieldCheck className="h-5 w-5 text-emerald-700" />
-                      <p className="mt-2 text-xs font-bold text-slate-900">
-                        GES &amp; NaCCA Ready
-                      </p>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
-                        3-Phase Basic/JHS &amp; New 2024+ SHS Learning Planner layouts with vetting lines.
-                      </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-3.5">
-                      <PenLine className="h-5 w-5 text-blue-700" />
-                      <p className="mt-2 text-xs font-bold text-slate-900">
-                        Edit Right on Paper
-                      </p>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
-                        Tap any activity or exam question to tweak it before downloading Word (.docx).
-                      </p>
-                    </div>
-
-                    <div className="rounded-2xl border border-amber-100 bg-amber-50/60 p-3.5">
-                      <Smartphone className="h-5 w-5 text-amber-700" />
-                      <p className="mt-2 text-xs font-bold text-slate-900">
-                        Cloud Sync &amp; MoMo
-                      </p>
-                      <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
-                        Open your saved library at any printing café. Top up from GHS 5 via MoMo.
-                      </p>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </section>
+              </section>
+            )}
           </div>
         )}
       </main>
 
-      {/* Quiet Institutional Footer with Public Legal Links (required for Google OAuth Branding) */}
-      <footer className="no-print border-t border-[#DDD7C9] bg-[#FDFCF9]/80 px-4 py-5 pb-24 text-center text-[11px] text-[#5A6560] lg:pb-6">
+      {/* Quiet Institutional Footer with Public Legal Links */}
+      <footer className="no-print border-t border-[var(--lp-border)] bg-[var(--lp-surface)]/80 px-4 py-4 pb-24 text-center text-[11px] text-[var(--lp-muted)] lg:pb-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2">
           <p>
-            <strong className="text-[#132620]">LearningPad GH</strong> — Ghana GES &amp; NaCCA Teacher Desk
+            <strong className="text-[var(--lp-text)]">LearningPad GH</strong> — Ghana GES &amp; NaCCA Teacher Studio
           </p>
           <div className="flex items-center gap-4 font-semibold">
             <a
@@ -1949,7 +2011,7 @@ export default function App() {
                 e.preventDefault();
                 openLegalRoute('privacy');
               }}
-              className="hover:text-[#132620] hover:underline"
+              className="hover:text-[var(--lp-text)] hover:underline"
             >
               Privacy Policy
             </a>
@@ -1959,7 +2021,7 @@ export default function App() {
                 e.preventDefault();
                 openLegalRoute('terms');
               }}
-              className="hover:text-[#132620] hover:underline"
+              className="hover:text-[var(--lp-text)] hover:underline"
             >
               Terms of Service
             </a>
@@ -1967,24 +2029,24 @@ export default function App() {
         </div>
       </footer>
 
-      {/* Mobile Native Bottom Navigation Dock with Sliding Brass Pill */}
+      {/* Mobile Native 5-Tab Bottom App Dock (Compact Native Feel!) */}
       {!activeDoc && (
         <nav
           aria-label="Mobile navigation"
-          className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[#D9D3C5] bg-[#FDFCF9]/95 px-2 py-2 backdrop-blur-md lg:hidden"
+          className="no-print fixed right-0 bottom-0 left-0 z-40 border-t border-[var(--lp-border)] bg-[var(--lp-surface)]/95 px-1.5 py-1.5 backdrop-blur-md lg:hidden"
         >
-          <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
+          <div className="mx-auto grid max-w-md grid-cols-5 gap-0.5">
             {navItems.map((item) => {
               const Icon = item.icon;
               const active = activeTab === item.id;
               return (
                 <motion.button
                   key={item.id}
-                  whileTap={{ scale: 0.94 }}
+                  whileTap={{ scale: 0.93 }}
                   type="button"
                   onClick={() => setActiveTab(item.id)}
-                  className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[11px] font-bold transition-colors ${
-                    active ? 'text-[#FDFCF9]' : 'text-[#5A6560]'
+                  className={`relative flex flex-col items-center justify-center gap-0.5 rounded-xl py-1.5 text-[10px] font-bold transition-colors ${
+                    active ? 'text-white' : 'text-[var(--lp-muted)]'
                   }`}
                 >
                   {active && (
@@ -2037,7 +2099,10 @@ export default function App() {
         referralCount={referralCount}
         isAdmin={isAdmin}
         onOpenAdmin={openAdminRoute}
-        onOpenProfile={() => setProfileOpen(true)}
+        onOpenProfile={() => {
+          setActiveDoc(null);
+          setActiveTab('profile');
+        }}
         onOpenPricing={() => setPricingOpen(true)}
         onSignedOut={() => {
           setUser(null);
