@@ -72,7 +72,7 @@ export default function LegalPage({ type = 'privacy', onBack, onSwitch }) {
                     <strong>Account Information:</strong> When you sign in using Google Sign-In or an Email Magic Link, we receive your name and email address strictly to authenticate your account and sync your saved documents.
                   </li>
                   <li>
-                    <strong>School Stationery Profile:</strong> School name, teacher name, district, default class, and class size that you voluntarily enter so they automatically appear on your printed Word (`.docx`) and PDF documents.
+                    <strong>School Stationery Profile:</strong> School name, teacher name, district, default class, and class size that you voluntarily enter so they automatically appear on your printed Word (.docx) and PDF documents.
                   </li>
                   <li>
                     <strong>Saved Teaching Documents:</strong> Lesson plans, schemes of learning, and exams you draft and save inside your private LearningPad Library.

@@ -215,7 +215,7 @@ export default function AuthModal({
                     Save &amp; Sync Your Notes
                   </h2>
                   <p className="mt-1 text-xs leading-relaxed text-[#5A6560]">
-                    Draft on your phone Sunday night, then open and print your exact Microsoft Word (`.docx`) files from any school or cafe computer Monday morning.
+                    Draft on your phone Sunday night, then open and print your exact Microsoft Word (.docx) files from any school or cafe computer Monday morning.
                   </p>
                 </div>
 

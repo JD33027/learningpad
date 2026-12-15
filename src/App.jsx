@@ -19,6 +19,9 @@ import {
   SlidersHorizontal,
   User,
   Cloud,
+  ShieldCheck,
+  PenLine,
+  Smartphone,
 } from 'lucide-react';
 import {
   EDUCATION_LEVELS,
@@ -554,10 +557,34 @@ export default function App() {
   }
 
   const navItems = [
-    { id: 'lesson', label: 'Lesson Plan', short: 'Lesson', icon: BookOpen },
-    { id: 'scheme', label: '12-Wk Scheme', short: 'Scheme', icon: CalendarRange },
-    { id: 'exam', label: 'Exams & SBA', short: 'Exams', icon: ClipboardCheck },
-    { id: 'library', label: `Library (${library.length})`, short: 'Library', icon: FolderOpen },
+    {
+      id: 'lesson',
+      label: 'Lesson Plan',
+      short: 'Lesson',
+      icon: BookOpen,
+      pillClass: 'bg-emerald-700',
+    },
+    {
+      id: 'scheme',
+      label: '12-Wk Scheme',
+      short: 'Scheme',
+      icon: CalendarRange,
+      pillClass: 'bg-amber-600',
+    },
+    {
+      id: 'exam',
+      label: 'Exams & SBA',
+      short: 'Exams',
+      icon: ClipboardCheck,
+      pillClass: 'bg-blue-700',
+    },
+    {
+      id: 'library',
+      label: `Library (${library.length})`,
+      short: 'Library',
+      icon: FolderOpen,
+      pillClass: 'bg-slate-800',
+    },
   ];
 
   if (isAdminRoute) {
@@ -591,11 +618,14 @@ export default function App() {
   }
 
   return (
-    <div className="lp-desk-surface min-h-screen text-[#132620]">
-      {/* Quiet Editorial Masthead */}
-      <header className="no-print sticky top-0 z-40 border-b border-[#DDD7C9] bg-[#FDFCF9]/95 backdrop-blur">
+    <div className="lp-desk-surface min-h-screen text-slate-900">
+      {/* Crisp Modern Ghanaian Geometric Top Accent Ribbon */}
+      <div className="no-print lp-geo-ribbon w-full" />
+
+      {/* Modern Luminous Masthead */}
+      <header className="no-print sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3 sm:px-6">
-          {/* Bespoke Institutional Wordmark */}
+          {/* Brand Crest & Modern Bold Wordmark */}
           <button
             type="button"
             onClick={() => setActiveDoc(null)}
@@ -604,21 +634,26 @@ export default function App() {
             <img
               src="/logo.png"
               alt="LearningPad GH"
-              className="h-9 w-9 rounded-lg border border-[#C48A2B]/50 object-cover shadow-xs"
+              className="h-9 w-9 rounded-xl border border-emerald-900/20 object-cover shadow-xs"
             />
             <div className="leading-none">
-              <span className="lp-serif block text-[22px] leading-none text-[#132620]">
-                LearningPad
-              </span>
-              <span className="mt-0.5 block text-[10px] font-bold uppercase tracking-[0.16em] text-[#5A6560]">
-                Ghana GES · NaCCA
+              <div className="flex items-center gap-1.5">
+                <span className="lp-display block text-[19px] leading-none text-slate-900">
+                  LearningPad
+                </span>
+                <span className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider text-emerald-800">
+                  GH
+                </span>
+              </div>
+              <span className="mt-0.5 block text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                GES · NaCCA Studio
               </span>
             </div>
           </button>
 
-          {/* Desktop Center Navigation (Sliding Spring Pill) */}
+          {/* Desktop Center Navigation (Color-Coded Sliding Spring Pill) */}
           <nav
-            className="hidden items-center gap-0.5 rounded-xl border border-[#E5E0D5] bg-[#F4F1EA] p-1 lg:flex"
+            className="hidden items-center gap-1 rounded-xl border border-slate-200 bg-slate-100/90 p-1 lg:flex"
             aria-label="Primary tools"
           >
             {navItems.map((item) => {
@@ -631,15 +666,15 @@ export default function App() {
                     setActiveDoc(null);
                     setActiveTab(item.id);
                   }}
-                  className={`relative rounded-lg px-3.5 py-1.5 text-xs font-semibold transition-colors ${
-                    active ? 'text-[#FDFCF9]' : 'text-[#4F5B56] hover:text-[#132620]'
+                  className={`relative rounded-lg px-3.5 py-1.5 text-xs font-bold transition-colors ${
+                    active ? 'text-white' : 'text-slate-600 hover:text-slate-900'
                   }`}
                 >
                   {active && (
                     <motion.span
                       layoutId="desktopNavPill"
                       transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                      className="absolute inset-0 rounded-lg bg-[#132620] shadow-xs"
+                      className={`absolute inset-0 rounded-lg shadow-xs ${item.pillClass}`}
                     />
                   )}
                   <span className="relative z-10">{item.label}</span>
@@ -653,29 +688,29 @@ export default function App() {
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
-              className="hidden items-center gap-1.5 rounded-lg border border-[#D9D3C5] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#132620] transition hover:bg-[#F4F0E4] sm:inline-flex sm:px-3"
+              className="hidden items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50/50 sm:inline-flex"
               title="Set your School & Teacher Name"
             >
-              <School className="h-3.5 w-3.5 text-[#1C5D4A]" />
+              <School className="h-3.5 w-3.5 text-emerald-700" />
               <span className="max-w-[130px] truncate">{profile.schoolName}</span>
             </button>
 
             <button
               type="button"
               onClick={() => setAuthOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-[#D9D3C5] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#132620] transition hover:bg-[#F4F0E4] sm:px-3"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:border-slate-300 hover:bg-slate-50"
               title={user ? `Signed in as ${user.email}` : 'Sign in to sync your notes'}
             >
               {user ? (
                 <>
-                  <span className="h-2 w-2 rounded-full bg-[#1C5D4A]" />
+                  <span className="h-2 w-2 rounded-full bg-emerald-500" />
                   <span className="max-w-[90px] truncate">
                     {(profile.teacherName || user.email || 'Teacher').split(' ')[0]}
                   </span>
                 </>
               ) : (
                 <>
-                  <User className="h-3.5 w-3.5 text-[#5A6560]" />
+                  <User className="h-3.5 w-3.5 text-slate-500" />
                   <span>Sign In</span>
                 </>
               )}
@@ -685,9 +720,9 @@ export default function App() {
               whileTap={{ scale: 0.96 }}
               type="button"
               onClick={() => setPricingOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#132620] px-3 py-1.5 text-xs font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1E3B32]"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-[#0B4F3E] to-[#0F6B54] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition hover:brightness-110"
             >
-              <span className="h-2 w-2 rounded-full bg-[#E5B869]" />
+              <span className="h-2 w-2 rounded-full bg-amber-400" />
               <span>
                 {credits} {credits === 1 ? 'Credit' : 'Credits'}
               </span>
@@ -739,67 +774,113 @@ export default function App() {
           />
         ) : (
           <div className="space-y-6">
-            {/* Calm Editorial Greeting + Natural Quick-Draft Bar */}
-            <section className="space-y-3">
-              <div className="flex flex-wrap items-end justify-between gap-2">
-                <div>
-                  <h1 className="lp-serif text-3xl leading-tight tracking-tight text-[#132620] sm:text-4xl">
-                    Prepare your week&apos;s notes, cleanly.
-                  </h1>
-                  <p className="mt-0.5 text-xs text-[#5A6560] sm:text-sm">
-                    Type what you&apos;re teaching below — or pick your class and strand in 3 taps. Exports straight to editable Microsoft Word (`.docx`).
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setPricingOpen(true)}
-                  className="hidden text-xs font-semibold text-[#1C5D4A] underline decoration-[#1C5D4A]/40 underline-offset-4 hover:text-[#132620] sm:inline-block"
-                >
-                  MoMo packs from GHS 5
-                </button>
-              </div>
-
-              <form
-                onSubmit={handleQuickPromptSubmit}
-                className="lp-panel flex items-center gap-2 rounded-2xl p-1.5 transition-all focus-within:border-[#132620] focus-within:shadow-md"
+            {/* Modern Geometric Hero Showcase + Embedded Quick-Draft Bar */}
+            <section className="relative overflow-hidden rounded-3xl bg-[#093A2E] p-5 text-white shadow-lg sm:p-7">
+              {/* Crisp Architectural Geometric SVG Overlay */}
+              <svg
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 h-full w-full opacity-25"
+                viewBox="0 0 900 360"
+                fill="none"
+                preserveAspectRatio="xMidYMid slice"
               >
-                <input
-                  type="text"
-                  value={quickPrompt}
-                  onChange={(e) => setQuickPrompt(e.target.value)}
-                  placeholder='Try: "B7 Science Week 4 Separation of Mixtures" or "SHS 1 Core Math Trigonometry"'
-                  className="w-full bg-transparent px-3.5 py-2 text-xs text-[#132620] placeholder:text-[#868F8A] focus:outline-none sm:text-sm"
-                />
-                <motion.button
-                  whileTap={{ scale: 0.97 }}
-                  type="submit"
-                  disabled={!quickPrompt.trim() || isGenerating}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-[#132620] px-4 py-2.5 text-xs font-bold text-[#FDFCF9] shadow-xs transition hover:bg-[#1D3B32] disabled:opacity-40"
-                >
-                  <span>Quick Draft</span>
-                  <CornerDownLeft className="h-3.5 w-3.5 text-[#E5B869]" />
-                </motion.button>
-              </form>
+                <circle cx="760" cy="40" r="170" stroke="#F59E0B" strokeWidth="1.5" strokeDasharray="6 8" />
+                <circle cx="820" cy="310" r="130" stroke="#38BDF8" strokeWidth="1.5" />
+                <path d="M-40 320 L180 100 L310 230 L520 20" stroke="#34D399" strokeWidth="1.2" opacity="0.55" />
+                <rect x="34" y="26" width="52" height="52" rx="10" stroke="#F59E0B" strokeWidth="1.2" opacity="0.45" />
+                <circle cx="480" cy="330" r="70" fill="#10B981" opacity="0.18" />
+              </svg>
 
-              {/* Quick Natural Prompt Suggestions */}
-              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                <span className="text-[11px] font-medium text-[#6B7570]">Quick try:</span>
-                {[
-                  'B7 Science Week 4 Separation of Mixtures',
-                  'SHS 1 Core Math Trigonometry',
-                  'JHS 2 Social Studies End of Term Exam',
-                ].map((suggestion) => (
-                  <motion.button
-                    key={suggestion}
-                    type="button"
-                    whileHover={{ y: -1 }}
-                    whileTap={{ scale: 0.97 }}
-                    onClick={() => setQuickPrompt(suggestion)}
-                    className="rounded-full border border-[#DDD7C9] bg-[#FDFCF9]/80 px-2.5 py-1 text-[11px] font-medium text-[#36443F] transition hover:border-[#132620] hover:bg-white hover:text-[#132620]"
+              <div className="relative z-10 grid items-center gap-6 lg:grid-cols-[1.25fr_0.75fr]">
+                <div className="space-y-4">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/35 bg-amber-400/15 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-amber-300">
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                      Ghana GES · NaCCA · BECE &amp; WASSCE
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setPricingOpen(true)}
+                      className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold text-emerald-200 transition hover:bg-emerald-400/20"
+                    >
+                      MoMo packs from GHS 5 →
+                    </button>
+                  </div>
+
+                  <div>
+                    <h1 className="lp-display text-3xl leading-[1.08] tracking-tight text-white sm:text-4xl lg:text-[42px]">
+                      Prepare your week&apos;s notes &amp; exams,{' '}
+                      <span className="text-amber-300">ready to print.</span>
+                    </h1>
+                    <p className="mt-2 max-w-xl text-xs leading-relaxed text-emerald-100/90 sm:text-sm">
+                      Type what you&apos;re teaching or pick your class in 3 taps. Download official editable Microsoft Word (.docx) &amp; PDF sheets formatted for Headteacher &amp; SISO vetting.
+                    </p>
+                  </div>
+
+                  {/* Crisp White Quick-Draft Search Bar */}
+                  <form
+                    onSubmit={handleQuickPromptSubmit}
+                    className="flex items-center gap-2 rounded-2xl border border-white/20 bg-white p-1.5 shadow-lg transition focus-within:ring-2 focus-within:ring-amber-400/70"
                   >
-                    {suggestion}
-                  </motion.button>
-                ))}
+                    <input
+                      type="text"
+                      value={quickPrompt}
+                      onChange={(e) => setQuickPrompt(e.target.value)}
+                      placeholder='Type e.g. "B7 Science Week 4 Separation of Mixtures" or "SHS 1 Core Math"'
+                      className="w-full bg-transparent px-3.5 py-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm"
+                    />
+                    <motion.button
+                      whileTap={{ scale: 0.97 }}
+                      type="submit"
+                      disabled={!quickPrompt.trim() || isGenerating}
+                      className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-2.5 text-xs font-extrabold text-slate-950 shadow-xs transition hover:brightness-105 disabled:opacity-45"
+                    >
+                      <span>Quick Draft</span>
+                      <CornerDownLeft className="h-3.5 w-3.5" />
+                    </motion.button>
+                  </form>
+
+                  {/* Quick-Try Chips */}
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] font-semibold text-emerald-200/80">Quick try:</span>
+                    {[
+                      'B7 Science Week 4 Separation of Mixtures',
+                      'SHS 1 Core Math Trigonometry',
+                      'JHS 2 Social Studies End of Term Exam',
+                    ].map((suggestion) => (
+                      <motion.button
+                        key={suggestion}
+                        type="button"
+                        whileHover={{ y: -1 }}
+                        whileTap={{ scale: 0.97 }}
+                        onClick={() => setQuickPrompt(suggestion)}
+                        className="rounded-full border border-white/15 bg-white/10 px-2.5 py-1 text-[11px] font-medium text-emerald-50 backdrop-blur-xs transition hover:border-amber-300/60 hover:bg-white/20"
+                      >
+                        {suggestion}
+                      </motion.button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Right Editorial Ghanaian Teacher Visual Showcase */}
+                <div className="relative hidden lg:block">
+                  <div className="relative overflow-hidden rounded-2xl border-2 border-white/20 shadow-2xl">
+                    <img
+                      src="/images/hero-teacher.jpg"
+                      alt="Ghanaian educator preparing lesson notes with LearningPad GH"
+                      className="h-60 w-full object-cover object-center"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#093A2E]/85 via-transparent to-transparent" />
+                    <div className="absolute right-3 bottom-3 left-3 flex items-center justify-between gap-2">
+                      <span className="rounded-lg bg-white/95 px-2.5 py-1 text-[11px] font-bold text-slate-900 shadow-xs">
+                        ✓ Editable Word (.docx) &amp; PDF
+                      </span>
+                      <span className="rounded-lg bg-amber-400 px-2.5 py-1 text-[11px] font-extrabold text-slate-950 shadow-xs">
+                        KG · Primary · JHS · SHS
+                      </span>
+                    </div>
+                  </div>
+                </div>
               </div>
             </section>
 
@@ -1285,17 +1366,17 @@ export default function App() {
                         whileTap={{ scale: 0.98 }}
                         type="submit"
                         disabled={isGenerating}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-sm transition hover:bg-[#1D3B32] disabled:opacity-60"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0B4F3E] to-[#0F6B54] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
                       >
                         {isGenerating ? (
                           <>
-                            <Loader2 className="h-4 w-4 animate-spin text-[#E5B869]" />
+                            <Loader2 className="h-4 w-4 animate-spin text-amber-300" />
                             <span>Drafting Official Sheet...</span>
                           </>
                         ) : (
                           <>
                             <span>Draft Official Lesson Plan</span>
-                            <ArrowRight className="h-4 w-4 text-[#E5B869]" />
+                            <ArrowRight className="h-4 w-4 text-amber-300" />
                           </>
                         )}
                       </motion.button>
@@ -1488,17 +1569,17 @@ export default function App() {
                         whileTap={{ scale: 0.98 }}
                         type="submit"
                         disabled={isGenerating}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-sm transition hover:bg-[#1D3B32] disabled:opacity-60"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-600 to-orange-600 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
                       >
                         {isGenerating ? (
                           <>
-                            <Loader2 className="h-4 w-4 animate-spin text-[#E5B869]" />
+                            <Loader2 className="h-4 w-4 animate-spin text-amber-100" />
                             <span>Building Term Scheme...</span>
                           </>
                         ) : (
                           <>
                             <span>Draft {schemeForm.weeksCount}-Week Scheme</span>
-                            <ArrowRight className="h-4 w-4 text-[#E5B869]" />
+                            <ArrowRight className="h-4 w-4" />
                           </>
                         )}
                       </motion.button>
@@ -1730,17 +1811,17 @@ export default function App() {
                         whileTap={{ scale: 0.98 }}
                         type="submit"
                         disabled={isGenerating}
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#132620] px-5 py-3.5 text-sm font-bold text-[#FDFCF9] shadow-sm transition hover:bg-[#1D3B32] disabled:opacity-60"
+                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-blue-700 to-indigo-700 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:brightness-110 disabled:opacity-60"
                       >
                         {isGenerating ? (
                           <>
-                            <Loader2 className="h-4 w-4 animate-spin text-[#E5B869]" />
+                            <Loader2 className="h-4 w-4 animate-spin text-blue-200" />
                             <span>Setting Exam &amp; Marking Scheme...</span>
                           </>
                         ) : (
                           <>
                             <span>Draft Exam + Marking Scheme</span>
-                            <ArrowRight className="h-4 w-4 text-[#E5B869]" />
+                            <ArrowRight className="h-4 w-4" />
                           </>
                         )}
                       </motion.button>
@@ -1792,6 +1873,65 @@ export default function App() {
                 </div>
               </div>
             )}
+
+            {/* Modern Visual Product Showcase Bento (Below the Studio Desk) */}
+            <section className="no-print mt-8 overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+              <div className="grid items-center gap-6 p-5 sm:p-7 lg:grid-cols-[0.95fr_1.05fr]">
+                <div className="relative overflow-hidden rounded-2xl border border-slate-200">
+                  <img
+                    src="/images/desk-mockup.jpg"
+                    alt="Printed official GES Lesson Plan and Exam sheets beside phone and laptop"
+                    className="h-56 w-full object-cover sm:h-64"
+                  />
+                  <div className="absolute bottom-3 left-3 rounded-lg bg-slate-900/85 px-3 py-1.5 text-[11px] font-bold text-white backdrop-blur-xs">
+                    Real Microsoft Word (.docx) Tables — Zero Re-Typing
+                  </div>
+                </div>
+
+                <div className="space-y-4">
+                  <div>
+                    <span className="inline-block rounded-full bg-blue-50 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-blue-700">
+                      Built for Ghanaian Classrooms
+                    </span>
+                    <h2 className="lp-display mt-2 text-2xl text-slate-900 sm:text-3xl">
+                      From your phone on Sunday night to crisp printouts on Monday morning.
+                    </h2>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div className="rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3.5">
+                      <ShieldCheck className="h-5 w-5 text-emerald-700" />
+                      <p className="mt-2 text-xs font-bold text-slate-900">
+                        GES &amp; NaCCA Ready
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
+                        3-Phase Basic/JHS &amp; New 2024+ SHS Learning Planner layouts with vetting lines.
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-blue-100 bg-blue-50/60 p-3.5">
+                      <PenLine className="h-5 w-5 text-blue-700" />
+                      <p className="mt-2 text-xs font-bold text-slate-900">
+                        Edit Right on Paper
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
+                        Tap any activity or exam question to tweak it before downloading Word (.docx).
+                      </p>
+                    </div>
+
+                    <div className="rounded-2xl border border-amber-100 bg-amber-50/60 p-3.5">
+                      <Smartphone className="h-5 w-5 text-amber-700" />
+                      <p className="mt-2 text-xs font-bold text-slate-900">
+                        Cloud Sync &amp; MoMo
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
+                        Open your saved library at any printing café. Top up from GHS 5 via MoMo.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
           </div>
         )}
       </main>
@@ -1851,10 +1991,10 @@ export default function App() {
                     <motion.span
                       layoutId="mobileNavPill"
                       transition={{ type: 'spring', stiffness: 400, damping: 32 }}
-                      className="absolute inset-0 rounded-xl bg-[#132620]"
+                      className={`absolute inset-0 rounded-xl ${item.pillClass}`}
                     />
                   )}
-                  <Icon className={`relative z-10 h-4 w-4 ${active ? 'text-[#E5B869]' : ''}`} />
+                  <Icon className={`relative z-10 h-4 w-4 ${active ? 'text-white' : ''}`} />
                   <span className="relative z-10">{item.short}</span>
                 </motion.button>
               );

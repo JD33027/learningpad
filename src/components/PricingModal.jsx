@@ -127,7 +127,7 @@ export default function PricingModal({
                 Top Up Your Teaching Credits
               </h2>
               <p className="mt-1 text-xs text-[#4F5B56] sm:text-sm">
-                You have <strong>{credits}</strong> {credits === 1 ? 'credit' : 'credits'} remaining. Any pack below unlocks clean, watermark-free Microsoft Word (`.docx`) and PDF downloads.
+                You have <strong>{credits}</strong> {credits === 1 ? 'credit' : 'credits'} remaining. Any pack below unlocks clean, watermark-free Microsoft Word (.docx) and PDF downloads.
               </p>
             </div>
 
