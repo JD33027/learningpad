@@ -26,6 +26,7 @@ import {
   Moon,
   UserCog,
   Store,
+  HelpCircle,
 } from 'lucide-react';
 import {
   EDUCATION_LEVELS,
@@ -87,6 +88,7 @@ const MarketplacePage = lazy(() => import('./components/MarketplacePage'));
 const AuthModal = lazy(() => import('./components/AuthModal'));
 const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
 const LegalPage = lazy(() => import('./components/LegalPage'));
+const AboutGuidesPage = lazy(() => import('./components/AboutGuidesPage'));
 
 function SectionLoadingSkeleton() {
   return (
@@ -206,6 +208,13 @@ export default function App() {
     if (p.startsWith('/terms')) return 'terms';
     return '';
   });
+  const [infoRoute, setInfoRoute] = useState(() => {
+    const p = window.location.pathname;
+    if (p.startsWith('/guides')) return 'guides';
+    if (p.startsWith('/faq')) return 'faq';
+    if (p.startsWith('/about')) return 'about';
+    return '';
+  });
 
   // Custom subject toggle states for Lesson Plan, Scheme, and Exam
   const [customLessonSubjectMode, setCustomLessonSubjectMode] = useState(false);
@@ -308,6 +317,15 @@ export default function App() {
       const p = window.location.pathname;
       setIsAdminRoute(p.startsWith('/admin'));
       setLegalRoute(p.startsWith('/privacy') ? 'privacy' : p.startsWith('/terms') ? 'terms' : '');
+      setInfoRoute(
+        p.startsWith('/guides')
+          ? 'guides'
+          : p.startsWith('/faq')
+            ? 'faq'
+            : p.startsWith('/about')
+              ? 'about'
+              : ''
+      );
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -868,6 +886,7 @@ export default function App() {
   const openAdminRoute = () => {
     window.history.pushState({}, '', '/admin');
     setLegalRoute('');
+    setInfoRoute('');
     setIsAdminRoute(true);
   };
 
@@ -875,14 +894,41 @@ export default function App() {
     window.history.pushState({}, '', '/');
     setIsAdminRoute(false);
     setLegalRoute('');
+    setInfoRoute('');
   };
 
   const openLegalRoute = (kind) => {
     window.history.pushState({}, '', `/${kind}`);
     setIsAdminRoute(false);
+    setInfoRoute('');
     setLegalRoute(kind);
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+
+  const openInfoRoute = (kind = 'about') => {
+    window.history.pushState({}, '', `/${kind}`);
+    setIsAdminRoute(false);
+    setLegalRoute('');
+    setInfoRoute(kind);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  if (infoRoute) {
+    return (
+      <Suspense fallback={<div className="lp-desk-surface min-h-screen p-6"><SectionLoadingSkeleton /></div>}>
+        <AboutGuidesPage
+          initialSection={infoRoute}
+          onBack={exitAdminRoute}
+          onOpenLegal={(kind) => openLegalRoute(kind)}
+          onNavigateTab={(tab) => {
+            exitAdminRoute();
+            setActiveDoc(null);
+            setActiveTab(tab);
+          }}
+        />
+      </Suspense>
+    );
+  }
 
   if (legalRoute) {
     return (
@@ -1070,6 +1116,17 @@ export default function App() {
                 <span className="hidden sm:inline">Install App</span>
               </button>
             )}
+
+            <motion.button
+              whileTap={{ scale: 0.92 }}
+              type="button"
+              onClick={() => openInfoRoute('guides')}
+              aria-label="About and Teacher Guides"
+              title="About & Teacher Guides"
+              className="flex h-8 w-8 items-center justify-center rounded-xl border border-[var(--lp-border)] bg-[var(--lp-bg)] text-[var(--lp-muted)] transition hover:border-emerald-600 hover:text-[var(--lp-text)] sm:h-9 sm:w-9"
+            >
+              <HelpCircle className="h-4 w-4" />
+            </motion.button>
 
             <motion.button
               whileTap={{ scale: 0.92 }}
@@ -2480,7 +2537,37 @@ export default function App() {
           <p>
             <strong className="text-[var(--lp-text)]">LearningPad GH</strong> — Ghana GES &amp; NaCCA Teacher Studio
           </p>
-          <div className="flex items-center gap-4 font-semibold">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 font-semibold">
+            <a
+              href="/about"
+              onClick={(e) => {
+                e.preventDefault();
+                openInfoRoute('about');
+              }}
+              className="hover:text-[var(--lp-text)] hover:underline"
+            >
+              About
+            </a>
+            <a
+              href="/guides"
+              onClick={(e) => {
+                e.preventDefault();
+                openInfoRoute('guides');
+              }}
+              className="hover:text-[var(--lp-text)] hover:underline"
+            >
+              Teacher Guides
+            </a>
+            <a
+              href="/faq"
+              onClick={(e) => {
+                e.preventDefault();
+                openInfoRoute('faq');
+              }}
+              className="hover:text-[var(--lp-text)] hover:underline"
+            >
+              FAQ
+            </a>
             <a
               href="/privacy"
               onClick={(e) => {
