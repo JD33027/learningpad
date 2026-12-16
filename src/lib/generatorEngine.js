@@ -735,9 +735,239 @@ function buildLocalKgLessonPlan(input) {
   };
 }
 
+function buildLocalShsFocalLessonPlan(input) {
+  const yearNum = extractShsYearNum(input.className || 'SHS 2 (Year 2)');
+  const suffix = input.codeSuffix || '1.1.1';
+  const parts = suffix.split('.').filter(Boolean);
+  const s1 = parts[0] || '1';
+  const s2 = parts[1] || '1';
+  const csCode1 = `${yearNum}.${s1}.${s2}.CS.1`;
+  const csCode2 = `${yearNum}.${s1}.${s2}.CS.2`;
+  const loCode1 = `${yearNum}.${s1}.${s2}.LO.1`;
+  const loCode2 = `${yearNum}.${s1}.${s2}.LO.2`;
+  const liCode1 = `${yearNum}.${s1}.${s2}.LI.1`;
+  const liCode2 = `${yearNum}.${s1}.${s2}.LI.2`;
+  const topic = input.topic?.trim() || input.subStrand || 'Indices & Laws of Logarithms';
+  const strand = input.strand?.trim() || 'Numbers for Everyday Life';
+  const subStrand = input.subStrand?.trim() || topic;
+  const weekEnding = formatReadableDate(input.weekEnding || nextFridayIso());
+  const focalCount = Math.min(3, Math.max(2, Number(input.focalAreasCount || 2)));
+  const durationMins = Math.min(180, Math.max(60, Number(input.focalDuration || 120)));
+
+  const focalLessons = Array.from({ length: focalCount }, (_, idx) => {
+    const num = idx + 1;
+    const focalTitle =
+      idx === 0
+        ? `FOCAL AREA 1: Core Concepts, Rules & Derivations of ${topic}`
+        : idx === 1
+          ? `FOCAL AREA 2: Real-Life Ghanaian Applications & Problem Solving in ${topic}`
+          : `FOCAL AREA 3: Synthesis, WASSCE Applications & Portfolio Presentation on ${topic}`;
+
+    return {
+      lessonNumber: num,
+      focalAreaTitle: focalTitle,
+      durationMinutes: durationMins,
+      starter: {
+        minutes: 10,
+        content: `1. Write 4 quick diagnostic recall items on ${topic} on the board (DoK 1). Learners work in pairs for 3 minutes and write answers in notebooks.\n2. Ask probing questions linking prior knowledge from Year ${Math.max(1, yearNum - 1)} to today's focus.\n3. Mixed-ability support: guide struggling learners with step-by-step recall hints while fast finishers tackle a reverse-reasoning prompt.`,
+      },
+      introduction: {
+        minutes: 20,
+        content: `1. State the focal area clearly and share a practical Ghanaian scenario (e.g. a trader at Kejetia/Makola market saving GH₵ 2,000 in a Susu/cooperative account or measuring a school compound).\n2. Introduce key vocabulary and notation on the board, checking that every learner understands the symbols.\n3. Talk for Learning: invite pairs to explain in their own words how today's concept solves the Ghanaian scenario.`,
+      },
+      mainLesson: {
+        minutes: Math.max(40, durationMins - 50),
+        steps: [
+          {
+            stepNumber: 1,
+            title: `Guided Concept Modelling & Worked Example 1`,
+            minutes: 20,
+            content: `Organise learners into mixed-ability groups of 5 (gender-balanced with rotating leader). Teacher models Worked Example 1 on ${topic} line by line on the board, verifying every intermediate calculation and highlighting units.`,
+          },
+          {
+            stepNumber: 2,
+            title: `Discovery & Worked Example 2 (Ghanaian Context)`,
+            minutes: 25,
+            content: `Guide pairs to derive the core relationship in ${topic}, then walk through Worked Example 2 applying it to a realistic Ghanaian community/financial/scientific problem. Learners check calculations with scientific calculators.`,
+          },
+          {
+            stepNumber: 3,
+            title: `Collaborative Group Station & Individual Drill`,
+            minutes: Math.max(15, durationMins - 95),
+            content: `Groups solve 3 graded problems (Core, Applied, Extension) and share 1 worked solution on the board. Learners then complete a 4-item individual drill with peer checking while teacher circulates to assist struggling learners.`,
+          },
+        ],
+      },
+      closure: {
+        minutes: 20,
+        content: `1. Learner Summary (5 mins): Three learners from different groups summarise the main rules and one common misconception to avoid.\n2. Written Exit Question (8 mins): Learners solve 1 short application item on a slip; teacher sorts slips into 'Mastered', 'Nearly There', and 'Needs Support'.\n3. Homework & Preview (7 mins): Assign 2 targeted practice questions and ask learners to observe one real-life example of ${topic} in their community.`,
+      },
+      keyAssessment: {
+        formative: {
+          mode: 'Class exercise with oral questioning and structured marking',
+          tasks: [
+            `1. State the core rule or definition governing ${topic}. (DoK 1) [2 marks]`,
+            `2. Apply the rule to solve a standard numerical/conceptual task on ${topic}. (DoK 2) [4 marks]`,
+            `3. Solve a two-step Ghanaian real-life problem involving ${topic}. (DoK 2) [4 marks]`,
+            `4. Identify and correct a deliberate misconception in a sample learner solution and justify your reasoning. (DoK 3) [5 marks]`,
+          ],
+          markScheme: [
+            `1. Award 2 marks for accurate statement using correct ${input.subject} terminology/notation.`,
+            `2. Award 2 marks for correct method setup (M2) + 2 marks for accurate final value/answer (A2).`,
+            `3. Award 2 marks for translating the Ghanaian scenario accurately + 2 marks for correct final result with units.`,
+            `4. Award 2 marks for spotting the exact error + 3 marks for clear corrected working and justification. Total: 15 marks.`,
+          ],
+          totalMarks: 15,
+        },
+        stp: {
+          mode: 'Group Mini-Project / Portfolio (Student Transcript Portal — STP)',
+          task: `In mixed-ability groups of 4–5, produce a one-page poster and 4-minute presentation titled "${topic} in Our Ghanaian Community". Include: (1) Clear definitions & core rules with worked examples, (2) One authentic local community/economic/scientific scenario solved step by step, (3) Verification check & signed contribution from every group member.`,
+          rubric: [
+            {
+              level: 'Level 4 (Exceeds / Highly Proficient — 13–16 marks)',
+              criteria:
+                'All concepts and rules are accurate and clearly explained; realistic Ghanaian problem solved flawlessly with full working and verification; confident presentation with full participation by every group member.',
+            },
+            {
+              level: 'Level 3 (Meets / Proficient — 9–12 marks)',
+              criteria:
+                'Core rules are accurate with minor slips; real-life problem solved correctly with most steps shown; all group members participate clearly.',
+            },
+            {
+              level: 'Level 2 (Approaching Proficiency — 5–8 marks)',
+              criteria:
+                'Concepts partially accurate; real-life problem attempted with gaps in applying rules or missing steps; uneven group participation.',
+            },
+            {
+              level: 'Level 1 (Beginning — 1–4 marks)',
+              criteria:
+                'Major conceptual errors or incomplete working; real-life problem not solved; minimal evidence of group collaboration.',
+            },
+          ],
+        },
+      },
+      reflectionPrompts: [
+        `1. Which learners applied the core rules of ${topic} confidently, and who needs targeted follow-up?`,
+        `2. Did the Ghanaian context hook and guided discovery activity hold learner engagement throughout?`,
+        `3. Were quiet learners, girls, and struggling learners actively involved in mixed-ability group roles?`,
+        `4. Which exit-ticket misconceptions appeared most frequently, and how will I address them next lesson?`,
+      ],
+      remarks: '',
+    };
+  });
+
+  return {
+    docType: 'lesson_plan',
+    formatType: 'shs_focal',
+    generatedBy: 'instant_nacca_engine',
+    createdAt: new Date().toISOString(),
+    meta: {
+      schoolName: input.schoolName || 'Ghana Senior High School',
+      teacherName: input.teacherName || 'Subject Teacher',
+      district: input.district || 'Ghana Education Directorate',
+      term: input.term || 'Semester 1',
+      weekNumber: input.weekNumber || 'Week 3',
+      weekEnding,
+      className: input.className || `SHS ${yearNum} (Year ${yearNum})`,
+      form: `Form ${yearNum} (SHS ${yearNum})`,
+      classSize: input.classSize || '40',
+      subject: input.subject || 'Core Mathematics',
+      duration: `${durationMins} minutes × ${focalCount} Focal Areas`,
+      strand,
+      subStrand,
+      topic,
+      contentStandard: `${csCode1}: Demonstrate knowledge and understanding of ${subStrand} and establish its core properties.`,
+      contentStandards: [
+        input.customContentStandard?.trim() ||
+          `${csCode1}: Demonstrate knowledge and understanding of ${subStrand} and establish its core properties.`,
+        `${csCode2}: Apply principles of ${topic} to model and solve real-life Ghanaian problems.`,
+      ],
+      learningOutcomes: [
+        input.customLearningOutcome?.trim() ||
+          `${loCode1}: Evaluate relationships within ${topic} and apply them to solve structured problems.`,
+        `${loCode2}: Use ${topic} to investigate authentic economic, scientific, and community problems.`,
+      ],
+      indicator: `${liCode1}: Explain concepts of ${topic} with worked examples and real-life applications.`,
+      learningIndicators: input.customIndicator?.trim()
+        ? [input.customIndicator.trim()]
+        : [
+            `${liCode1}: Explain core concepts and rules of ${topic} with worked board examples.`,
+            `${liCode2}: Apply ${topic} accurately to solve real-world Ghanaian problems.`,
+          ],
+      essentialQuestions: input.customEssentialQuestion?.trim()
+        ? [input.customEssentialQuestion.trim()]
+        : [
+            `How do the core principles of ${topic} simplify complex real-world problems in Ghana?`,
+            `How can we check that our solution in ${topic} is logical and avoids common traps?`,
+          ],
+      pedagogicalStrategies:
+        input.pedagogicalStrategies?.length > 0
+          ? input.pedagogicalStrategies
+          : [
+              '1. Think-Pair-Share: pairs test concrete examples before sharing discoveries with the class.',
+              '2. Talk for Learning in mixed-ability groups: groups of 5 discuss, compare methods, and defend steps aloud.',
+              '3. Explicit Board Demonstration: teacher models step-by-step derivations and highlights exam traps.',
+              '4. Collaborative Problem Solving: teams tackle real Ghanaian financial, agricultural, or scientific cases.',
+            ],
+      tlrs:
+        input.tlrs?.trim() ||
+        `Chalkboard/whiteboard & markers, Scientific calculators (shared 1 per 3 learners), NaCCA SHS ${input.subject} Teacher Manual & Learner Material (Year ${yearNum}), Prepared rule charts & Ghanaian scenario cards.`,
+      recapPriorKnowledge: `Learners recall foundational concepts from Year ${Math.max(1, yearNum - 1)} connected to ${subStrand}. Quick diagnostic check: (1) State two prior rules linked to ${topic}; (2) Solve one warm-up recall exercise on the board before introducing new notation.`,
+      nationalValues: [
+        '1. Truth and Integrity: learners show every step of their working honestly and verify calculations rather than copying.',
+        '2. Diversity and Equity: gender-balanced mixed-ability groups ensure every learner’s contribution is respected.',
+        '3. Self-Confidence: learners present and defend group solutions respectfully before peers.',
+      ],
+      expectedMisconceptions: [
+        `1. Over-generalising rules in ${topic} without checking required conditions or domains.`,
+        `2. Mixing up notation order, units, or intermediate signs during multi-step working.`,
+        `3. Skipping verification of whether a computed final value makes practical sense in the Ghanaian context.`,
+      ],
+      differentiationExpanded: {
+        highAchieving: [
+          `1. Derive or prove core rules of ${topic} from first principles.`,
+          `2. Solve unfamiliar multi-step WASSCE extension problems and create original community scenarios.`,
+          `3. Serve as rotating peer checkers guiding group explanations.`,
+        ],
+        average: [
+          `1. Complete structured worked tables and guided practice tasks on ${topic}.`,
+          `2. Solve real-life problems using formula cards, then explain each step to a partner.`,
+        ],
+        struggling: [
+          `1. Use a matching card activity with small, friendly numbers before tackling complex cases.`,
+          `2. Keep a step-by-step formula reference chart next to worked examples and check one rule at a time.`,
+        ],
+        diverseLanguage: [
+          `1. Allow learners to brainstorm ideas in their home language before writing standard English steps.`,
+          `2. Pre-teach key vocabulary on the board with labelled visuals and pair with supportive desk buddies.`,
+        ],
+        specialNeeds: [
+          `1. Seat learners with visual/hearing needs near the board using large, high-contrast writing.`,
+          `2. Read every board step aloud clearly and provide tactile/oral check-ins or partner calculator support.${input.differentiationFocus ? ` (${input.differentiationFocus})` : ''}`,
+        ],
+      },
+      keywords: [topic, strand, 'Derivation', 'Application', 'Verification', 'STP Portfolio'],
+      reference: `NaCCA / T-TEL SHS ${input.subject} Teacher Manual & Learner Material (Year ${yearNum}).`,
+    },
+    focalLessons,
+    days: focalLessons.map((fl) => ({
+      lessonNumber: fl.lessonNumber,
+      day: `Focal Area ${fl.lessonNumber}`,
+      focus: fl.focalAreaTitle,
+      phase1Starter: fl.starter.content,
+      phase2Main: fl.introduction.content,
+      phase3Reflection: fl.closure.content,
+      remarks: '',
+    })),
+  };
+}
+
 function buildLocalLessonPlan(input) {
   const levelKey = String(input.levelKey || 'jhs').toLowerCase();
-  if (levelKey === 'shs') return buildLocalShsLessonPlan(input);
+  if (levelKey === 'shs') {
+    if (input.shsTemplate === 'focal_area') return buildLocalShsFocalLessonPlan(input);
+    return buildLocalShsLessonPlan(input);
+  }
   if (levelKey === 'kg') return buildLocalKgLessonPlan(input);
 
   const isJhs = levelKey === 'jhs';
@@ -1387,6 +1617,26 @@ export function buildSampleDocument(sampleKey, profile = {}) {
     district: profile.district || 'Accra Metro Education Directorate',
     classSize: profile.classSize || '44',
   };
+
+  if (sampleKey === 'shs_focal_math') {
+    const doc = buildLocalLessonPlan({
+      ...baseProfile,
+      schoolName: profile.schoolName || 'Prempeh College / SHS Model (Sample)',
+      levelKey: 'shs',
+      shsTemplate: 'focal_area',
+      className: 'SHS 2 (Year 2)',
+      subject: 'Core Mathematics',
+      strand: 'Numbers for Everyday Life',
+      subStrand: 'Real Number and Numeration System',
+      codeSuffix: '1.1.1',
+      topic: 'Indices & Laws of Logarithms',
+      term: 'Semester 1',
+      weekNumber: 'Week 3',
+      focalAreasCount: 2,
+      focalDuration: 120,
+    });
+    return { ...doc, id: 'sample_shs_focal_math', isSample: true };
+  }
 
   if (sampleKey === 'shs1_math') {
     const doc = buildLocalLessonPlan({

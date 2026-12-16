@@ -29,6 +29,8 @@ const HEADER_FILL = 'E2E8F0';
 const SUBHEADER_FILL = 'F1F5F9';
 const EMERALD_DARK = '0F3D31';
 const EMERALD_SOFT = 'EAF2EE';
+const PLUM_DARK = '6B2158';
+const PLUM_SOFT = 'F5EBF3';
 
 const TABLE_BORDERS = {
   top: { style: BorderStyle.SINGLE, size: 6, color: BORDER_COLOR },
@@ -588,8 +590,272 @@ function buildKgLessonPlanDocx(doc, isFreeUser, crestAsset) {
   });
 }
 
+function buildShsFocalAreaDocx(doc, isFreeUser, crestAsset) {
+  const m = doc.meta || {};
+  const diff = m.differentiationExpanded || {};
+  const csList = Array.isArray(m.contentStandards) ? m.contentStandards : m.contentStandard ? [m.contentStandard] : [];
+  const loList = Array.isArray(m.learningOutcomes) ? m.learningOutcomes : [];
+  const liList = Array.isArray(m.learningIndicators) ? m.learningIndicators : m.indicator ? [m.indicator] : [];
+
+  const overviewRows = [
+    kvPairRow('SCHOOL:', m.schoolName || '', 'DISTRICT:', m.district || ''),
+    kvPairRow('TEACHER:', m.teacherName || '', 'FORM / CLASS SIZE:', `${m.form || m.className || ''} (${m.classSize || ''} learners)`),
+    kvPairRow('SUBJECT:', m.subject || '', 'SEMESTER / WEEK:', `${m.term || 'Semester 1'} · ${m.weekNumber || ''}`),
+    kvPairRow('DURATION:', m.duration || '', 'WEEK ENDING:', m.weekEnding || ''),
+    kvPairRow('STRAND:', m.strand || '', 'SUB-STRAND:', m.subStrand || m.topic || ''),
+    fullSpanRow('CONTENT STANDARD(S):', csList.join('\n')),
+    ...(loList.length ? [fullSpanRow('LEARNING OUTCOME(S):', loList.join('\n'))] : []),
+    fullSpanRow('LEARNING INDICATOR(S):', liList.map((l) => `• ${l}`).join('\n')),
+    fullSpanRow('ESSENTIAL QUESTION(S):', (m.essentialQuestions || []).map((q) => `• ${q}`).join('\n')),
+    fullSpanRow('PEDAGOGICAL STRATEGIES:', (m.pedagogicalStrategies || []).join('\n')),
+    fullSpanRow('TEACHING & LEARNING RESOURCES:', m.tlrs || ''),
+    ...(m.recapPriorKnowledge ? [fullSpanRow('RECAP FROM PREVIOUS YEAR(S):', m.recapPriorKnowledge)] : []),
+    ...(Array.isArray(m.nationalValues) && m.nationalValues.length
+      ? [fullSpanRow('NATIONAL VALUES:', m.nationalValues.join('\n'))]
+      : []),
+    ...(Array.isArray(m.expectedMisconceptions) && m.expectedMisconceptions.length
+      ? [fullSpanRow('MISCONCEPTIONS EXPECTED:', m.expectedMisconceptions.join('\n'))]
+      : []),
+  ];
+
+  const diffBlocks = [
+    { key: 'highAchieving', label: 'High-Achieving Learners' },
+    { key: 'average', label: 'Average Learners' },
+    { key: 'struggling', label: 'Struggling Learners' },
+    { key: 'diverseLanguage', label: 'Diverse Language Backgrounds' },
+    { key: 'specialNeeds', label: 'Learners with Visual / Hearing / Special Needs' },
+  ]
+    .filter((g) => Array.isArray(diff[g.key]) && diff[g.key].length > 0)
+    .map(
+      (g) =>
+        new TableRow({
+          cantSplit: true,
+          children: [
+            cell(g.label, { widthPct: 26, fill: PLUM_SOFT, textOpts: { bold: true, size: 17, color: PLUM_DARK } }),
+            cell(diff[g.key].join('\n'), { widthPct: 74, textOpts: { size: 17 } }),
+          ],
+        })
+    );
+
+  const focalBlocks = (doc.focalLessons || []).flatMap((fl, idx) => {
+    const lessonRows = [
+      new TableRow({
+        cantSplit: true,
+        children: [
+          cell(
+            [
+              p(`LESSON ${fl.lessonNumber || idx + 1} — ${String(fl.focalAreaTitle || '').toUpperCase()}`, {
+                bold: true,
+                size: 20,
+                color: 'FFFFFF',
+                align: AlignmentType.CENTER,
+                after: 20,
+              }),
+              p(`Duration: ${fl.durationMinutes || 120} minutes · Refer to Teacher Manual & Learner Material`, {
+                italics: true,
+                size: 16,
+                color: 'F5EBF3',
+                align: AlignmentType.CENTER,
+                before: 0,
+                after: 20,
+              }),
+            ],
+            { widthPct: 100, colSpan: 2, fill: PLUM_DARK }
+          ),
+        ],
+      }),
+      ...(fl.starter
+        ? [
+            new TableRow({
+              cantSplit: true,
+              children: [
+                cell(
+                  [
+                    p(`STARTER (${fl.starter.minutes || 10} minutes):`, { bold: true, size: 17, color: PLUM_DARK }),
+                    p(fl.starter.content || '', { size: 17 }),
+                  ],
+                  { widthPct: 100, colSpan: 2 }
+                ),
+              ],
+            }),
+          ]
+        : []),
+      ...(fl.introduction
+        ? [
+            new TableRow({
+              cantSplit: true,
+              children: [
+                cell(
+                  [
+                    p(`INTRODUCTION (${fl.introduction.minutes || 20} minutes):`, { bold: true, size: 17, color: PLUM_DARK }),
+                    p(fl.introduction.content || '', { size: 17 }),
+                  ],
+                  { widthPct: 100, colSpan: 2 }
+                ),
+              ],
+            }),
+          ]
+        : []),
+      ...(fl.mainLesson?.steps || []).map(
+        (st, si) =>
+          new TableRow({
+            cantSplit: true,
+            children: [
+              cell(
+                [
+                  p(`MAIN LESSON — STEP ${st.stepNumber || si + 1} (${st.minutes || 15} mins): ${st.title || ''}`, {
+                    bold: true,
+                    size: 17,
+                    color: PLUM_DARK,
+                  }),
+                  p(st.content || '', { size: 17 }),
+                ],
+                { widthPct: 100, colSpan: 2, fill: si % 2 === 0 ? 'FCF9FB' : undefined }
+              ),
+            ],
+          })
+      ),
+      ...(fl.closure
+        ? [
+            new TableRow({
+              cantSplit: true,
+              children: [
+                cell(
+                  [
+                    p(`CLOSURE (${fl.closure.minutes || 20} minutes):`, { bold: true, size: 17, color: PLUM_DARK }),
+                    p(fl.closure.content || '', { size: 17 }),
+                  ],
+                  { widthPct: 100, colSpan: 2 }
+                ),
+              ],
+            }),
+          ]
+        : []),
+      ...(fl.keyAssessment?.formative
+        ? [
+            new TableRow({
+              cantSplit: true,
+              children: [
+                cell(
+                  [
+                    p(
+                      `KEY ASSESSMENT 1 — FORMATIVE ASSESSMENT (${fl.keyAssessment.formative.totalMarks || 15} Marks)`,
+                      { bold: true, size: 18, color: PLUM_DARK }
+                    ),
+                    p(`Assessment Mode: ${fl.keyAssessment.formative.mode || ''}`, { italics: true, size: 17 }),
+                    p('Task:', { bold: true, size: 17, before: 50 }),
+                    ...(fl.keyAssessment.formative.tasks || []).map((t) => p(t, { size: 17, after: 20 })),
+                    p('Mark Scheme:', { bold: true, size: 17, color: '0F766E', before: 60 }),
+                    ...(fl.keyAssessment.formative.markScheme || []).map((ms) => p(ms, { size: 17, after: 20 })),
+                  ],
+                  { widthPct: 100, colSpan: 2, fill: PLUM_SOFT }
+                ),
+              ],
+            }),
+          ]
+        : []),
+      ...(fl.keyAssessment?.stp
+        ? [
+            new TableRow({
+              cantSplit: true,
+              children: [
+                cell(
+                  [
+                    p('KEY ASSESSMENT 2 — STUDENT TRANSCRIPT PORTAL (STP)', { bold: true, size: 18, color: PLUM_DARK }),
+                    p(`Assessment Mode: ${fl.keyAssessment.stp.mode || ''}`, { italics: true, size: 17 }),
+                    p(fl.keyAssessment.stp.task || '', { size: 17, before: 40 }),
+                  ],
+                  { widthPct: 100, colSpan: 2 }
+                ),
+              ],
+            }),
+            ...(fl.keyAssessment.stp.rubric || []).map(
+              (r) =>
+                new TableRow({
+                  cantSplit: true,
+                  children: [
+                    cell(r.level || '', { widthPct: 30, fill: PLUM_SOFT, textOpts: { bold: true, size: 16 } }),
+                    cell(r.criteria || '', { widthPct: 70, textOpts: { size: 16 } }),
+                  ],
+                })
+            ),
+          ]
+        : []),
+      new TableRow({
+        cantSplit: true,
+        children: [
+          cell(
+            [
+              p('REFLECTION & REMARKS (To be completed after teaching):', { bold: true, size: 17, color: PLUM_DARK }),
+              ...(fl.reflectionPrompts || OFFICIAL_SHS_REFLECTION_PROMPTS).map((rp) =>
+                p(`${rp}   ______________________________________`, { italics: true, size: 16, color: '475569', after: 35 })
+              ),
+            ],
+            { widthPct: 100, colSpan: 2, fill: SUBHEADER_FILL }
+          ),
+        ],
+      }),
+    ];
+
+    return [
+      new Paragraph({ children: [new PageBreak()] }),
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: TABLE_BORDERS,
+        rows: lessonRows,
+      }),
+    ];
+  });
+
+  return new Document({
+    sections: [
+      {
+        properties: {
+          page: {
+            margin: { top: 560, bottom: 560, left: 600, right: 600 },
+          },
+        },
+        children: [
+          ...crestParagraph(crestAsset),
+          p(String(m.schoolName || '').toUpperCase(), { align: AlignmentType.CENTER, bold: true, size: 26, after: 20 }),
+          p('GES / NaCCA / T-TEL — SHS FOCAL AREA LEARNING PLANNER (WITH STP RUBRIC)', {
+            align: AlignmentType.CENTER,
+            bold: true,
+            size: 20,
+            color: PLUM_DARK,
+            after: 100,
+          }),
+          new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: TABLE_BORDERS, rows: overviewRows }),
+          ...(diffBlocks.length
+            ? [
+                p('KEY NOTES ON DIFFERENTIATION (INCLUSIVE CLASSROOM SUPPORT)', {
+                  bold: true,
+                  size: 18,
+                  color: PLUM_DARK,
+                  before: 100,
+                  after: 40,
+                }),
+                new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: TABLE_BORDERS, rows: diffBlocks }),
+              ]
+            : []),
+          ...focalBlocks,
+          ...vettingSignatureBlock(true, m.headteacherName, m.vettingStamp),
+          ...watermarkParagraph(isFreeUser),
+        ],
+      },
+    ],
+  });
+}
+
 function buildLessonPlanDocx(doc, isFreeUser, crestAsset) {
   const m = doc.meta;
+  if (
+    doc.formatType === 'shs_focal' &&
+    Array.isArray(doc.focalLessons) &&
+    doc.focalLessons.length > 0
+  ) {
+    return buildShsFocalAreaDocx(doc, isFreeUser, crestAsset);
+  }
   const isShs = doc.formatType === 'shs';
   if (
     isShs &&

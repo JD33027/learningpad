@@ -62,6 +62,7 @@ export function LessonCustomizerWizard({
 
   const levelKey = lessonForm.levelKey || 'jhs';
   const isShs = levelKey === 'shs';
+  const isShsFocal = isShs && lessonForm.shsTemplate === 'focal_area';
   const isKg = levelKey === 'kg';
 
   const daysCount = Math.min(5, Math.max(1, Number(lessonForm.daysPerWeek || 5)));
@@ -153,9 +154,11 @@ export function LessonCustomizerWizard({
     setLessonForm((prev) => ({ ...prev, lessonDurations: next }));
   };
 
-  const summaryLine = isShs
-    ? `${lessonForm.term} · ${lessonForm.weekNumber} · ${durations.join('/')}m`
-    : `${lessonForm.term} · ${lessonForm.weekNumber} · ${daysCount} Days`;
+  const summaryLine = isShsFocal
+    ? `${lessonForm.term} · ${lessonForm.weekNumber} · ${lessonForm.focalAreasCount || 2} Focal Areas (${lessonForm.focalDuration || 120}m)`
+    : isShs
+      ? `${lessonForm.term} · ${lessonForm.weekNumber} · ${durations.join('/')}m`
+      : `${lessonForm.term} · ${lessonForm.weekNumber} · ${daysCount} Days`;
 
   return (
     <div className="rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] transition-colors">
@@ -305,24 +308,40 @@ export function LessonCustomizerWizard({
                         </div>
                         <div>
                           <label className="block font-semibold text-[var(--lp-muted)]">
-                            {isShs ? 'Lessons' : 'Days'}
+                            {isShsFocal ? 'Focal Areas' : isShs ? 'Lessons' : 'Days'}
                           </label>
-                          <select
-                            value={lessonForm.daysPerWeek}
-                            onChange={(e) =>
-                              setLessonForm({
-                                ...lessonForm,
-                                daysPerWeek: Number(e.target.value),
-                              })
-                            }
-                            className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs"
-                          >
-                            <option value={5}>5 Days</option>
-                            <option value={4}>4 Days</option>
-                            <option value={3}>3 Days</option>
-                            <option value={2}>2 Days</option>
-                            <option value={1}>1 Day</option>
-                          </select>
+                          {isShsFocal ? (
+                            <select
+                              value={lessonForm.focalAreasCount || 2}
+                              onChange={(e) =>
+                                setLessonForm({
+                                  ...lessonForm,
+                                  focalAreasCount: Number(e.target.value),
+                                })
+                              }
+                              className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs"
+                            >
+                              <option value={2}>2 Focal Areas</option>
+                              <option value={3}>3 Focal Areas</option>
+                            </select>
+                          ) : (
+                            <select
+                              value={lessonForm.daysPerWeek}
+                              onChange={(e) =>
+                                setLessonForm({
+                                  ...lessonForm,
+                                  daysPerWeek: Number(e.target.value),
+                                })
+                              }
+                              className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs"
+                            >
+                              <option value={5}>5 Days</option>
+                              <option value={4}>4 Days</option>
+                              <option value={3}>3 Days</option>
+                              <option value={2}>2 Days</option>
+                              <option value={1}>1 Day</option>
+                            </select>
+                          )}
                         </div>
                       </div>
 
@@ -356,7 +375,30 @@ export function LessonCustomizerWizard({
                             />
                           </div>
                         )}
-                        {isShs && (
+                        {isShsFocal && (
+                          <div>
+                            <label className="block font-semibold text-[var(--lp-muted)]">
+                              Minutes / Focal Area
+                            </label>
+                            <select
+                              value={lessonForm.focalDuration || 120}
+                              onChange={(e) =>
+                                setLessonForm({
+                                  ...lessonForm,
+                                  focalDuration: Number(e.target.value),
+                                })
+                              }
+                              className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs font-bold"
+                            >
+                              {[90, 100, 120, 150, 180].map((m) => (
+                                <option key={m} value={m}>
+                                  {m} minutes
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        )}
+                        {isShs && !isShsFocal && (
                           <div>
                             <label className="block font-semibold text-[var(--lp-muted)]">
                               Quick Timetable Preset
@@ -379,7 +421,7 @@ export function LessonCustomizerWizard({
                         )}
                       </div>
 
-                      {isShs && (
+                      {isShs && !isShsFocal && (
                         <div>
                           <label className="block font-semibold text-[var(--lp-muted)]">
                             Per-Lesson Minutes (Mon–Fri — exact timing auto-split)
@@ -527,6 +569,23 @@ export function LessonCustomizerWizard({
                             />
                           </div>
 
+                          {isShsFocal && (
+                            <div>
+                              <label className="block font-semibold text-[var(--lp-muted)]">
+                                Custom Focal Area Titles (Optional)
+                              </label>
+                              <input
+                                type="text"
+                                value={lessonForm.customFocalAreas || ''}
+                                onChange={(e) =>
+                                  setLessonForm({ ...lessonForm, customFocalAreas: e.target.value })
+                                }
+                                placeholder="e.g. Focal Area 1: Laws of Logarithms; Focal Area 2: Real-Life Applications"
+                                className="lp-input mt-1 w-full rounded-md px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
+                          )}
+
                           {isShs && (
                             <div>
                               <label className="block font-semibold text-[var(--lp-muted)]">
@@ -561,6 +620,23 @@ export function LessonCustomizerWizard({
                               className="lp-input mt-1 w-full rounded-md px-2.5 py-1.5 text-xs"
                             />
                           </div>
+
+                          {isShsFocal && (
+                            <div>
+                              <label className="block font-semibold text-[var(--lp-muted)]">
+                                Custom Focal Area Titles (Optional)
+                              </label>
+                              <input
+                                type="text"
+                                value={lessonForm.customFocalAreas || ''}
+                                onChange={(e) =>
+                                  setLessonForm({ ...lessonForm, customFocalAreas: e.target.value })
+                                }
+                                placeholder="e.g. Focal Area 1: Laws of Logarithms; Focal Area 2: Real-Life Applications"
+                                className="lp-input mt-1 w-full rounded-md px-2.5 py-1.5 text-xs"
+                              />
+                            </div>
+                          )}
 
                           {isShs && (
                             <div>

@@ -77,6 +77,7 @@ export default function LivePaperBlueprint({
   }, [isGenerating]);
 
   const isShs = docType === 'lesson_plan' && lessonForm.levelKey === 'shs';
+  const isShsFocal = isShs && lessonForm.shsTemplate === 'focal_area';
   const isKg = docType === 'lesson_plan' && lessonForm.levelKey === 'kg';
   const isPrimary = docType === 'lesson_plan' && lessonForm.levelKey === 'primary';
   const activeClass =
@@ -137,13 +138,15 @@ export default function LivePaperBlueprint({
                 ? `${schemeForm.weeksCount}-Week Scheme`
                 : docType === 'exam'
                   ? `${examForm.mcqCount} Obj + ${examForm.theoryCount} Theory · DoK`
-                  : isShs
-                    ? 'NaCCA SHS Planner (2024+)'
-                    : isKg
-                      ? 'KG Play-Based Plan'
-                      : isPrimary
-                        ? 'Primary SBC 3-Phase'
-                        : 'JHS CCP 3-Phase'}
+                  : isShsFocal
+                    ? 'SHS Focal Area (T-TEL / STP)'
+                    : isShs
+                      ? 'NaCCA SHS Planner (2024+)'
+                      : isKg
+                        ? 'KG Play-Based Plan'
+                        : isPrimary
+                          ? 'Primary SBC 3-Phase'
+                          : 'JHS CCP 3-Phase'}
             </motion.span>
           </div>
 
@@ -364,12 +367,20 @@ export default function LivePaperBlueprint({
                         />
                       </>
                     )}
-                    {docType === 'lesson_plan' && isShs && (
+                    {docType === 'lesson_plan' && isShs && !isShsFocal && (
                       <>
                         <CheckRow color="text-emerald-600" text="Official CS / LO / LI codes & Variable Lesson Durations" />
                         <CheckRow color="text-emerald-600" text="HP / P / AP Differentiation Matrix (Content · Process · Product)" />
                         <CheckRow color="text-emerald-600" text="Parallel Teacher vs Learner Activities 1–3 + DoK 1–4 Assessment" />
                         <CheckRow color="text-emerald-600" text="4 Official Reflection Prompts + HOD Vetting Block" />
+                      </>
+                    )}
+                    {docType === 'lesson_plan' && isShsFocal && (
+                      <>
+                        <CheckRow color="text-emerald-600" text="Recap From Previous Year, National Values & Misconceptions" />
+                        <CheckRow color="text-emerald-600" text="5-Group Inclusive Differentiation (Incl. Language & Visual/Hearing)" />
+                        <CheckRow color="text-emerald-600" text="Timed Focal Area Steps + Formative Assessment & Mark Scheme" />
+                        <CheckRow color="text-emerald-600" text="Student Transcript Portal (STP) Project + 4-Level NaCCA Rubric" />
                       </>
                     )}
                     {docType === 'scheme' && (
@@ -401,8 +412,13 @@ export default function LivePaperBlueprint({
                     {[
                       {
                         key: 'shs1_math',
-                        label: 'SHS 2 Math Planner (2024+)',
+                        label: 'SHS Daily (80/60m)',
                         tint: 'hover:border-amber-500 hover:bg-amber-50/70 hover:text-amber-900',
+                      },
+                      {
+                        key: 'shs_focal_math',
+                        label: 'SHS Focal Area (T-TEL / STP)',
+                        tint: 'hover:border-purple-500 hover:bg-purple-50/70 hover:text-purple-900',
                       },
                       {
                         key: 'b7_science',

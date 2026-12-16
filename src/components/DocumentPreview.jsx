@@ -82,6 +82,10 @@ export default function DocumentPreview({
 
   const { docType, formatType, meta } = documentData;
   const isShs = formatType === 'shs';
+  const isShsFocal =
+    formatType === 'shs_focal' &&
+    Array.isArray(documentData.focalLessons) &&
+    documentData.focalLessons.length > 0;
   const isRichShs =
     isShs &&
     Array.isArray(documentData.days) &&
@@ -374,7 +378,14 @@ export default function DocumentPreview({
         transition={{ type: 'spring', stiffness: 220, damping: 26, delay: 0.05 }}
         className="lp-paper mx-auto rounded-2xl p-4 sm:p-8"
       >
-        {docType === 'lesson_plan' && isRichShs && (
+        {docType === 'lesson_plan' && isShsFocal && (
+          <ShsFocalAreaSheet
+            doc={documentData}
+            isFreeUser={isFreeUser}
+            onMetaChange={updateMeta}
+          />
+        )}
+        {docType === 'lesson_plan' && !isShsFocal && isRichShs && (
           <ShsLearningPlannerSheet
             doc={documentData}
             isFreeUser={isFreeUser}
@@ -390,7 +401,7 @@ export default function DocumentPreview({
             onDayChange={updateDay}
           />
         )}
-        {docType === 'lesson_plan' && !isRichShs && !isKg && (
+        {docType === 'lesson_plan' && !isShsFocal && !isRichShs && !isKg && (
           <LessonPlanSheet
             doc={documentData}
             isShs={isShs}
@@ -947,6 +958,316 @@ function LessonPlanSheet({ doc, isShs, formatType, isFreeUser, onMetaChange, onD
       </div>
 
       <VettingBox isShs={isShs} headteacherName={m.headteacherName} vettingStamp={m.vettingStamp} />
+      {isFreeUser && <PreviewWatermark />}
+    </div>
+  );
+}
+
+/**
+ * OFFICIAL NaCCA / T-TEL SHS FOCAL AREA LEARNING PLANNER (Year 2 / Year 3 Template)
+ * Includes Recap, National Values, Misconceptions, 5-Group Inclusive Differentiation,
+ * Timed Focal Area Steps, Formative Assessment + Mark Scheme, and Student Transcript Portal (STP) 4-Level Rubric!
+ */
+function ShsFocalAreaSheet({ doc, isFreeUser, onMetaChange }) {
+  const m = doc.meta || {};
+  const diff = m.differentiationExpanded || {};
+  const csList = Array.isArray(m.contentStandards) ? m.contentStandards : m.contentStandard ? [m.contentStandard] : [];
+  const loList = Array.isArray(m.learningOutcomes) ? m.learningOutcomes : [];
+  const liList = Array.isArray(m.learningIndicators) ? m.learningIndicators : m.indicator ? [m.indicator] : [];
+
+  return (
+    <div className="space-y-5 text-[#1A1423]">
+      {/* Official Institutional Crest + Plum/Emerald Header */}
+      <div className="border-b-4 border-double border-[#6B2158] pb-3 text-center">
+        {m.schoolCrestUrl && (
+          <img
+            src={m.schoolCrestUrl}
+            alt="School Crest"
+            className="mx-auto mb-2 h-14 w-14 object-contain"
+          />
+        )}
+        <EditableText
+          value={m.schoolName}
+          onChange={(v) => onMetaChange('schoolName', v)}
+          className="text-center text-base font-bold uppercase tracking-[0.1em] sm:text-xl"
+        />
+        <p className="mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#6B2158] sm:text-xs">
+          GES / NaCCA / T-TEL — SHS Focal Area Learning Planner (With Student Transcript Portal Rubric)
+        </p>
+        <p className="mt-1 text-xs font-semibold text-[#4A3B52]">
+          {m.subject} · {m.form || m.className} · {m.term} · {m.weekNumber} · {m.duration}
+        </p>
+      </div>
+
+      {/* Overview Box (Zero horizontal clipping on phones, desktop & print!) */}
+      <div className="overflow-hidden rounded-xl border border-[#7E336B] text-xs sm:text-[12.5px]">
+        <div className="bg-[#F5EBF3] px-3.5 py-2 text-center font-bold uppercase tracking-wider text-[#6B2158]">
+          Name of Subject: {m.subject} — Learning Planner Overview
+        </div>
+        <div className="grid grid-cols-2 divide-y divide-[#D9C4D4] border-t border-[#7E336B] sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="p-2.5">
+            <span className="block text-[10px] font-bold uppercase text-[#6B2158]">Learners / Form</span>
+            <p className="font-semibold">{m.classSize} learners · {m.form || m.className}</p>
+          </div>
+          <div className="p-2.5">
+            <span className="block text-[10px] font-bold uppercase text-[#6B2158]">Week &amp; Ending</span>
+            <p className="font-semibold">{m.weekNumber} · {m.weekEnding}</p>
+          </div>
+          <div className="p-2.5">
+            <span className="block text-[10px] font-bold uppercase text-[#6B2158]">Duration</span>
+            <p className="font-semibold">{m.duration}</p>
+          </div>
+          <div className="p-2.5">
+            <span className="block text-[10px] font-bold uppercase text-[#6B2158]">Teacher</span>
+            <p className="font-semibold">{m.teacherName}</p>
+          </div>
+        </div>
+
+        <div className="divide-y divide-[#D9C4D4] border-t border-[#7E336B]">
+          <div className="grid sm:grid-cols-[200px_1fr]">
+            <div className="bg-[#FAF4F9] px-3 py-2 font-bold text-[#6B2158]">Strand / Sub-Strand</div>
+            <div className="px-3 py-2 font-semibold">{m.strand} — {m.subStrand || m.topic}</div>
+          </div>
+          <div className="grid sm:grid-cols-[200px_1fr]">
+            <div className="bg-[#FAF4F9] px-3 py-2 font-bold text-[#6B2158]">Content Standard(s)</div>
+            <div className="space-y-1 px-3 py-2">{csList.map((c, i) => <p key={i}>{c}</p>)}</div>
+          </div>
+          {loList.length > 0 && (
+            <div className="grid sm:grid-cols-[200px_1fr]">
+              <div className="bg-[#FAF4F9] px-3 py-2 font-bold text-[#6B2158]">Learning Outcome(s)</div>
+              <div className="space-y-1 px-3 py-2">{loList.map((l, i) => <p key={i}>{l}</p>)}</div>
+            </div>
+          )}
+          <div className="grid sm:grid-cols-[200px_1fr]">
+            <div className="bg-[#FAF4F9] px-3 py-2 font-bold text-[#6B2158]">Learning Indicator(s)</div>
+            <div className="px-3 py-2">
+              <ul className="list-disc space-y-0.5 pl-4">{liList.map((l, i) => <li key={i}>{l}</li>)}</ul>
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-[200px_1fr]">
+            <div className="bg-[#FAF4F9] px-3 py-2 font-bold text-[#6B2158]">Essential Question(s)</div>
+            <div className="px-3 py-2">
+              <ul className="list-disc space-y-0.5 pl-4">{(m.essentialQuestions || []).map((q, i) => <li key={i}>{q}</li>)}</ul>
+            </div>
+          </div>
+          <div className="grid sm:grid-cols-[200px_1fr]">
+            <div className="bg-[#FAF4F9] px-3 py-2 font-bold text-[#6B2158]">Pedagogical Strategies</div>
+            <div className="space-y-1 px-3 py-2">{(m.pedagogicalStrategies || []).map((s, i) => <p key={i}>{s}</p>)}</div>
+          </div>
+          <div className="grid sm:grid-cols-[200px_1fr]">
+            <div className="bg-[#FAF4F9] px-3 py-2 font-bold text-[#6B2158]">Teaching &amp; Learning Resources</div>
+            <div className="px-3 py-2">
+              <EditableText value={m.tlrs} onChange={(v) => onMetaChange('tlrs', v)} multiline />
+            </div>
+          </div>
+          {m.recapPriorKnowledge && (
+            <div className="grid sm:grid-cols-[200px_1fr]">
+              <div className="bg-[#FAF4F9] px-3 py-2 font-bold text-[#6B2158]">Recap From Previous Year(s)</div>
+              <div className="px-3 py-2 whitespace-pre-line">{m.recapPriorKnowledge}</div>
+            </div>
+          )}
+          {Array.isArray(m.nationalValues) && m.nationalValues.length > 0 && (
+            <div className="grid sm:grid-cols-[200px_1fr]">
+              <div className="bg-[#FAF4F9] px-3 py-2 font-bold text-[#6B2158]">National Values</div>
+              <div className="space-y-1 px-3 py-2">{m.nationalValues.map((v, i) => <p key={i}>{v}</p>)}</div>
+            </div>
+          )}
+          {Array.isArray(m.expectedMisconceptions) && m.expectedMisconceptions.length > 0 && (
+            <div className="grid sm:grid-cols-[200px_1fr]">
+              <div className="bg-[#FAF4F9] px-3 py-2 font-bold text-[#6B2158]">Misconceptions Expected</div>
+              <div className="space-y-1 px-3 py-2">{m.expectedMisconceptions.map((mc, i) => <p key={i}>{mc}</p>)}</div>
+            </div>
+          )}
+        </div>
+
+        {/* Expanded 5-Group Inclusive Differentiation Block */}
+        <div className="lp-avoid-break border-t border-[#7E336B]">
+          <div className="bg-[#F5EBF3] px-3 py-2 font-bold text-[#6B2158]">
+            Key Notes on Differentiation (Inclusive Classroom Support)
+          </div>
+          <div className="grid gap-3 p-3 sm:grid-cols-2">
+            {[
+              { key: 'highAchieving', label: 'High-Achieving Learners' },
+              { key: 'average', label: 'Average Learners' },
+              { key: 'struggling', label: 'Struggling Learners' },
+              { key: 'diverseLanguage', label: 'Diverse Language Backgrounds' },
+              { key: 'specialNeeds', label: 'Learners with Visual / Hearing / Special Needs' },
+            ].map((grp) =>
+              Array.isArray(diff[grp.key]) && diff[grp.key].length > 0 ? (
+                <div key={grp.key} className="rounded-lg border border-[#E5D5E1] bg-[#FCF9FB] p-2.5">
+                  <p className="font-bold text-[#6B2158]">{grp.label}:</p>
+                  <div className="mt-1 space-y-0.5 text-[#2E2233]">
+                    {diff[grp.key].map((line, i) => (
+                      <p key={i}>{line}</p>
+                    ))}
+                  </div>
+                </div>
+              ) : null
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Focal Area Lessons (Lesson 1, Lesson 2, ...) */}
+      <div className="space-y-5">
+        {(doc.focalLessons || []).map((fl, idx) => (
+          <section
+            key={idx}
+            className="lp-page-break overflow-hidden rounded-xl border border-[#7E336B] bg-white text-xs sm:text-[12.5px]"
+          >
+            <div className="bg-[#6B2158] px-3.5 py-2.5 text-center text-white">
+              <h4 className="text-xs font-bold uppercase tracking-wider sm:text-sm">
+                Lesson {fl.lessonNumber || idx + 1} · {fl.focalAreaTitle}
+              </h4>
+              <p className="mt-0.5 text-[11px] text-fuchsia-100">
+                Duration: {fl.durationMinutes || 120} minutes · Refer to Teacher Manual &amp; Learner Material
+              </p>
+            </div>
+
+            <div className="divide-y divide-[#DFCADA]">
+              {/* Starter */}
+              {fl.starter && (
+                <div className="p-3.5">
+                  <p className="font-bold uppercase tracking-wider text-[#6B2158]">
+                    Starter ({fl.starter.minutes || 10} minutes)
+                  </p>
+                  <p className="mt-1 whitespace-pre-line leading-relaxed">{fl.starter.content}</p>
+                </div>
+              )}
+
+              {/* Introduction */}
+              {fl.introduction && (
+                <div className="p-3.5">
+                  <p className="font-bold uppercase tracking-wider text-[#6B2158]">
+                    Introduction ({fl.introduction.minutes || 20} minutes)
+                  </p>
+                  <p className="mt-1 whitespace-pre-line leading-relaxed">{fl.introduction.content}</p>
+                </div>
+              )}
+
+              {/* Main Lesson Numbered Steps */}
+              {fl.mainLesson && (
+                <div className="space-y-2.5 p-3.5">
+                  <p className="font-bold uppercase tracking-wider text-[#6B2158]">
+                    Main Lesson ({fl.mainLesson.minutes || 70} minutes)
+                  </p>
+                  {(fl.mainLesson.steps || []).map((st, si) => (
+                    <div
+                      key={si}
+                      className="lp-avoid-break rounded-lg border border-[#E5D5E1] bg-[#FCF9FB] p-3"
+                    >
+                      <p className="font-bold text-[#1A1423]">
+                        Step {st.stepNumber || si + 1} ({st.minutes || 15} min): {st.title}
+                      </p>
+                      <p className="mt-1 whitespace-pre-line leading-relaxed text-[#2E2233]">
+                        {st.content}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Closure */}
+              {fl.closure && (
+                <div className="p-3.5">
+                  <p className="font-bold uppercase tracking-wider text-[#6B2158]">
+                    Closure ({fl.closure.minutes || 20} minutes)
+                  </p>
+                  <p className="mt-1 whitespace-pre-line leading-relaxed">{fl.closure.content}</p>
+                </div>
+              )}
+
+              {/* Key Assessment: Formative + Student Transcript Portal (STP) */}
+              {fl.keyAssessment && (
+                <div className="space-y-3 bg-[#FAF4F9] p-3.5">
+                  <p className="text-center font-bold uppercase tracking-wider text-[#6B2158]">
+                    Key Assessment (Formative &amp; Student Transcript Portal)
+                  </p>
+
+                  {fl.keyAssessment.formative && (
+                    <div className="lp-avoid-break rounded-lg border border-[#D9C4D4] bg-white p-3 space-y-1.5">
+                      <p className="font-bold text-[#6B2158]">
+                        1. Formative Assessment ({fl.keyAssessment.formative.totalMarks || 15} Marks)
+                      </p>
+                      <p className="text-[11px] font-semibold text-[#4A3B52]">
+                        Assessment Mode: {fl.keyAssessment.formative.mode}
+                      </p>
+                      <div className="space-y-0.5 pt-1">
+                        <p className="font-bold">Task:</p>
+                        {(fl.keyAssessment.formative.tasks || []).map((t, ti) => (
+                          <p key={ti}>{t}</p>
+                        ))}
+                      </div>
+                      <div className="space-y-0.5 border-t border-dashed border-[#D9C4D4] pt-2">
+                        <p className="font-bold text-[#1C5D4A]">Mark Scheme:</p>
+                        {(fl.keyAssessment.formative.markScheme || []).map((ms, mi) => (
+                          <p key={mi}>{ms}</p>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {fl.keyAssessment.stp && (
+                    <div className="lp-avoid-break rounded-lg border border-[#7E336B] bg-white p-3 space-y-2">
+                      <p className="font-bold text-[#6B2158]">
+                        2. Key Assessment for Student Transcript Portal (STP)
+                      </p>
+                      <p className="text-[11px] font-semibold text-[#4A3B52]">
+                        Assessment Mode: {fl.keyAssessment.stp.mode}
+                      </p>
+                      <p className="leading-relaxed">{fl.keyAssessment.stp.task}</p>
+
+                      {Array.isArray(fl.keyAssessment.stp.rubric) && fl.keyAssessment.stp.rubric.length > 0 && (
+                        <div className="overflow-x-auto pt-1">
+                          <table className="w-full border-collapse border border-[#7E336B] text-[11px]">
+                            <thead>
+                              <tr className="bg-[#F5EBF3] text-[#6B2158]">
+                                <th className="w-[30%] border border-[#7E336B] px-2 py-1.5 text-left font-bold">
+                                  Proficiency Level
+                                </th>
+                                <th className="w-[70%] border border-[#7E336B] px-2 py-1.5 text-left font-bold">
+                                  Rubric / Mark Scheme Criteria
+                                </th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {fl.keyAssessment.stp.rubric.map((r, ri) => (
+                                <tr key={ri}>
+                                  <td className="border border-[#D9C4D4] bg-[#FCF9FB] px-2 py-1.5 font-bold">
+                                    {r.level}
+                                  </td>
+                                  <td className="border border-[#D9C4D4] px-2 py-1.5">{r.criteria}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Reflection & Remarks */}
+              <div className="lp-avoid-break bg-[#FCF9FB] p-3.5">
+                <p className="font-bold uppercase tracking-wider text-[#6B2158]">
+                  Reflection &amp; Remarks (To be completed after teaching)
+                </p>
+                <div className="mt-2 space-y-2">
+                  {(fl.reflectionPrompts || OFFICIAL_SHS_REFLECTION_PROMPTS).map((rp, ri) => (
+                    <div key={ri} className="text-[11px] text-[#4A3B52]">
+                      <p className="italic">{rp}</p>
+                      <div className="mt-2 border-b border-dashed border-[#B79BB1]" />
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+        ))}
+      </div>
+
+      <VettingBox isShs headteacherName={m.headteacherName} vettingStamp={m.vettingStamp} />
       {isFreeUser && <PreviewWatermark />}
     </div>
   );

@@ -95,6 +95,162 @@ const OFFICIAL_SHS_REFLECTION_PROMPTS = [
   'What will I change next time?',
 ];
 
+function buildShsFocalAreaPrompt(input: Record<string, unknown>) {
+  const yearNum = extractShsYearNum(String(input.className || 'SHS 2 (Year 2)'));
+  const suffix = String(input.codeSuffix || '1.1.1');
+  const parts = suffix.split('.').filter(Boolean);
+  const strandNum = parts[0] || '1';
+  const subNum = parts[1] || '1';
+  const csCode1 = `${yearNum}.${strandNum}.${subNum}.CS.1`;
+  const csCode2 = `${yearNum}.${strandNum}.${subNum}.CS.2`;
+  const loCode1 = `${yearNum}.${strandNum}.${subNum}.LO.1`;
+  const liCode1 = `${yearNum}.${strandNum}.${subNum}.LI.1`;
+  const liCode2 = `${yearNum}.${strandNum}.${subNum}.LI.2`;
+  const weekNumber = normalizeWeekLabel(input.weekNumber || 'Week 3');
+  const weekEnding = formatReadableDate(input.weekEnding);
+  const focalCount = Math.min(3, Math.max(2, Number(input.focalAreasCount || 2)));
+  const durationMins = Math.min(180, Math.max(60, Number(input.focalDuration || 120)));
+  const starterMins = durationMins >= 100 ? 10 : 10;
+  const introMins = durationMins >= 100 ? 20 : 15;
+  const closureMins = durationMins >= 100 ? 20 : 15;
+  const mainMins = Math.max(30, durationMins - starterMins - introMins - closureMins);
+
+  const customLines: string[] = [];
+  if (String(input.customContentStandard || '').trim()) customLines.push(`- Teacher Content Standard: ${String(input.customContentStandard).trim()}`);
+  if (String(input.customLearningOutcome || '').trim()) customLines.push(`- Teacher Learning Outcome: ${String(input.customLearningOutcome).trim()}`);
+  if (String(input.customIndicator || '').trim()) customLines.push(`- Teacher Learning Indicator(s): ${String(input.customIndicator).trim()}`);
+  if (String(input.customFocalAreas || '').trim()) customLines.push(`- Teacher Focal Area Titles (MUST use): ${String(input.customFocalAreas).trim()}`);
+  if (String(input.customEssentialQuestion || '').trim()) customLines.push(`- Teacher Essential Question(s): ${String(input.customEssentialQuestion).trim()}`);
+  if (Array.isArray(input.pedagogicalStrategies) && input.pedagogicalStrategies.length > 0) {
+    customLines.push(`- Teacher Pedagogical Strategies: ${input.pedagogicalStrategies.join(', ')}`);
+  }
+  if (String(input.tlrs || '').trim()) customLines.push(`- Teacher TLRs: ${String(input.tlrs).trim()}`);
+  if (String(input.differentiationFocus || '').trim()) customLines.push(`- Teacher Differentiation / Special Needs Note: ${String(input.differentiationFocus).trim()}`);
+
+  return `You are a Senior Ghana Education Service (GES) & NaCCA / T-TEL SHS Curriculum Master Trainer.
+Generate an authentic, deeply detailed Official NaCCA / T-TEL SHS FOCAL AREA LEARNING PLANNER (with Student Transcript Portal Key Assessment & 4-Level Rubric) as STRICT JSON ONLY (no markdown fences, no commentary).
+
+INPUTS:
+- School: ${input.schoolName || 'Ghana Senior High School'}
+- Teacher: ${input.teacherName || 'Subject Teacher'}
+- District: ${input.district || 'Ghana Education Directorate'}
+- Form / Class: ${input.className || 'SHS 2 (Year 2)'} (Class Size: ${input.classSize || 40})
+- Subject: ${input.subject || 'Core Mathematics'}
+- Semester & Week: ${input.term || 'Semester 1'}, ${weekNumber} (Week Ending: ${weekEnding})
+- Exact Number of Focal Area Lessons: ${focalCount} (each ${durationMins} minutes: Starter ${starterMins}m + Introduction ${introMins}m + Main Lesson ${mainMins}m + Closure ${closureMins}m = ${durationMins}m EXACTLY)
+- Strand: ${input.strand || 'Core Strand'}
+- Sub-Strand: ${input.subStrand || input.topic || 'Core Sub-Strand'}
+- Weekly Topic Focus: ${input.topic || input.subStrand || 'Core Concept'}
+- Official NaCCA SHS Code Pattern: ${csCode1}, ${csCode2}, ${loCode1}, ${liCode1}, ${liCode2}
+${customLines.length ? `\nTEACHER CUSTOMIZATIONS (Honor faithfully; auto-generate everything else):\n${customLines.join('\n')}` : ''}
+
+${GHANA_LANGUAGE_RULE}
+
+STRICT QUALITY RULES (MATCHING OFFICIAL T-TEL / NaCCA YEAR 2–3 TEMPLATE):
+1. Overview MUST include:
+   - "contentStandards": 1–2 official standards starting with "${csCode1}..."
+   - "learningOutcomes": 1–2 official outcomes starting with "${loCode1}..."
+   - "learningIndicators": 2–3 concrete indicators starting with "${liCode1}..."
+   - "essentialQuestions": 2–3 deep inquiry questions
+   - "pedagogicalStrategies": 3–4 concrete numbered strategies explaining HOW they are used for ${input.topic}
+   - "tlrs": specific realistic resources for ${input.subject}
+   - "recapPriorKnowledge": concrete recap from previous year(s) + 2 quick diagnostic check questions with expected answers
+   - "nationalValues": 3 specific Ghana National Values (e.g. Truth and Integrity, Diversity and Equity, Self-Confidence / Respect) linked concretely to this lesson
+   - "expectedMisconceptions": 3 real, subject-specific misconceptions learners commonly make in ${input.topic} (with the exact correction!)
+   - "differentiationExpanded": object with 5 arrays: "highAchieving" (3 items), "average" (3 items), "struggling" (3 items), "diverseLanguage" (2–3 items), "specialNeeds" (2–3 items for visual/hearing/mobility inclusion)
+2. Generate EXACTLY ${focalCount} Focal Area Lessons in "focalLessons":
+   - Each lesson MUST have:
+     * "lessonNumber": 1..${focalCount}, "focalAreaTitle": "FOCAL AREA X: ...", "durationMinutes": ${durationMins}
+     * "starter": {"minutes": ${starterMins}, "content": "... DoK 1 quick recall with exact expected answers ..."}
+     * "introduction": {"minutes": ${introMins}, "content": "... real Ghanaian everyday scenario hook, keywords, Talk for Learning ..."}
+     * "mainLesson": {"minutes": ${mainMins}, "steps": [3–5 numbered timed steps whose minutes sum to ${mainMins}, containing REAL worked board examples with step-by-step solutions, group investigation tasks, and expected answers!]}
+     * "closure": {"minutes": ${closureMins}, "content": "... learner summary, written exit question with expected answer, and short homework ..."}
+     * "keyAssessment":
+       - "formative": {"mode": "Class exercise with oral questioning / pair marking", "tasks": [4–5 real questions tagged with (DoK 1/2/3) and exact marks], "markScheme": [worked answers + exact mark award for every question], "totalMarks": 15}
+       - "stp": {"mode": "Group Mini-Project / Portfolio for Student Transcript Portal (STP)", "task": "Concrete Ghanaian real-world group task", "rubric": [{"level": "Level 4 (Exceeds / Highly Proficient)", "criteria": "..."}, {"level": "Level 3 (Meets / Proficient)", "criteria": "..."}, {"level": "Level 2 (Approaching Proficiency)", "criteria": "..."}, {"level": "Level 1 (Beginning)", "criteria": "..."}]}
+     * "reflectionPrompts": 4–5 lesson-specific post-teaching reflection questions
+     * "remarks": "" (MUST stay empty string!)
+
+Return strictly valid JSON:
+{
+  "docType": "lesson_plan",
+  "formatType": "shs_focal",
+  "createdAt": "${new Date().toISOString()}",
+  "meta": {
+    "schoolName": "${input.schoolName || ''}",
+    "teacherName": "${input.teacherName || ''}",
+    "district": "${input.district || ''}",
+    "term": "${input.term || 'Semester 1'}",
+    "weekNumber": "${weekNumber}",
+    "weekEnding": "${weekEnding}",
+    "className": "${input.className || 'SHS 2 (Year 2)'}",
+    "form": "Form ${yearNum} (SHS ${yearNum})",
+    "classSize": "${input.classSize || '40'}",
+    "subject": "${input.subject || 'Core Mathematics'}",
+    "duration": "${durationMins} minutes × ${focalCount} Focal Areas",
+    "strand": "${input.strand || ''}",
+    "subStrand": "${input.subStrand || ''}",
+    "topic": "${input.topic || ''}",
+    "contentStandard": "${csCode1}: ...",
+    "contentStandards": ["${csCode1}: ..."],
+    "learningOutcomes": ["${loCode1}: ..."],
+    "indicator": "${liCode1}: ...",
+    "learningIndicators": ["${liCode1}: ...", "${liCode2}: ..."],
+    "essentialQuestions": ["...", "..."],
+    "pedagogicalStrategies": ["1. ...", "2. ..."],
+    "tlrs": "...",
+    "recapPriorKnowledge": "...",
+    "nationalValues": ["1. ...", "2. ...", "3. ..."],
+    "expectedMisconceptions": ["1. ...", "2. ...", "3. ..."],
+    "differentiationExpanded": {
+      "highAchieving": ["1. ...", "2. ..."],
+      "average": ["1. ...", "2. ..."],
+      "struggling": ["1. ...", "2. ..."],
+      "diverseLanguage": ["1. ...", "2. ..."],
+      "specialNeeds": ["1. ...", "2. ..."]
+    },
+    "keywords": ["...", "..."],
+    "reference": "NaCCA / T-TEL SHS ${input.subject} Teacher Manual & Learner Material (Year ${yearNum})"
+  },
+  "focalLessons": [
+    {
+      "lessonNumber": 1,
+      "focalAreaTitle": "FOCAL AREA 1: ...",
+      "durationMinutes": ${durationMins},
+      "starter": { "minutes": ${starterMins}, "content": "..." },
+      "introduction": { "minutes": ${introMins}, "content": "..." },
+      "mainLesson": {
+        "minutes": ${mainMins},
+        "steps": [
+          { "stepNumber": 1, "title": "...", "minutes": 15, "content": "..." }
+        ]
+      },
+      "closure": { "minutes": ${closureMins}, "content": "..." },
+      "keyAssessment": {
+        "formative": {
+          "mode": "Class exercise with oral questioning and pair marking",
+          "tasks": ["1. ... (DoK 1) [2 marks]"],
+          "markScheme": ["1. ... (2 marks)"],
+          "totalMarks": 15
+        },
+        "stp": {
+          "mode": "Mini Project / Group Portfolio (Student Transcript Portal)",
+          "task": "...",
+          "rubric": [
+            { "level": "Level 4 (Exceeds / Highly Proficient)", "criteria": "..." },
+            { "level": "Level 3 (Meets / Proficient)", "criteria": "..." },
+            { "level": "Level 2 (Approaching Proficiency)", "criteria": "..." },
+            { "level": "Level 1 (Beginning)", "criteria": "..." }
+          ]
+        }
+      },
+      "reflectionPrompts": ["1. ...", "2. ...", "3. ...", "4. ..."],
+      "remarks": ""
+    }
+  ]
+}`;
+}
+
 const GHANA_LANGUAGE_RULE = `CULTURAL & LANGUAGE RULE:
 - Use authentic Ghanaian everyday classroom contexts written in clear standard English (e.g., Kente cloth patterns, Makola or Kejetia market stalls, cocoa farms, trotro fares, Polytank water tanks, school gardens, Ghanaian cedis GH₵, ECG meters, football pitches).
 - Use clean Unicode math symbols (×, ÷, °, ², ³, √, π, ∠, sin⁻¹, cos⁻¹, tan⁻¹, θ, ≤, ≥, ≈) and never broken LaTeX commands.
@@ -915,21 +1071,24 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // 4-Tier Official Lesson Plan Dispatch (KG | Primary | JHS | SHS)
+    // 4-Tier Official Lesson Plan Dispatch (KG | Primary | JHS | SHS Daily | SHS Focal Area T-TEL)
     const levelKey = String(input.levelKey || 'jhs').toLowerCase();
-    const prompt =
-      levelKey === 'shs'
+    const isShsFocal = levelKey === 'shs' && String(input.shsTemplate || 'daily') === 'focal_area';
+    const prompt = isShsFocal
+      ? buildShsFocalAreaPrompt(input)
+      : levelKey === 'shs'
         ? buildShsLessonPrompt(input)
         : levelKey === 'kg'
           ? buildKgLessonPrompt(input)
           : buildBasicOrJhsLessonPrompt(input);
 
-    const maxTok = levelKey === 'shs' ? 8000 : 7000;
+    const maxTok = levelKey === 'shs' ? 8192 : 7000;
     const lessonDoc = await runJsonPrompt(provider, prompt, maxTok);
 
     lessonDoc.docType = 'lesson_plan';
-    lessonDoc.formatType =
-      levelKey === 'shs'
+    lessonDoc.formatType = isShsFocal
+      ? 'shs_focal'
+      : levelKey === 'shs'
         ? 'shs'
         : levelKey === 'kg'
           ? 'kg'
@@ -942,7 +1101,19 @@ Deno.serve(async (req: Request) => {
       lessonDoc.meta.weekNumber = normalizeWeekLabel(input.weekNumber || lessonDoc.meta.weekNumber);
       lessonDoc.meta.weekEnding = formatReadableDate(input.weekEnding || lessonDoc.meta.weekEnding);
 
-      if (levelKey === 'shs') {
+      if (isShsFocal) {
+        const focalCount = Math.min(3, Math.max(2, Number(input.focalAreasCount || 2)));
+        const durationMins = Math.min(180, Math.max(60, Number(input.focalDuration || 120)));
+        lessonDoc.meta.duration = `${durationMins} minutes × ${focalCount} Focal Areas`;
+        lessonDoc.meta.form =
+          lessonDoc.meta.form || `Form ${extractShsYearNum(String(input.className || 'SHS 2'))}`;
+        if (Array.isArray(lessonDoc.meta.contentStandards) && lessonDoc.meta.contentStandards.length) {
+          lessonDoc.meta.contentStandard = lessonDoc.meta.contentStandards[0];
+        }
+        if (Array.isArray(lessonDoc.meta.learningIndicators) && lessonDoc.meta.learningIndicators.length) {
+          lessonDoc.meta.indicator = lessonDoc.meta.learningIndicators.join('\n');
+        }
+      } else if (levelKey === 'shs') {
         const daysCount = Math.min(5, Math.max(1, Number(input.daysPerWeek || 5)));
         const durations = resolveShsDurations(input.lessonDurations, daysCount);
         lessonDoc.meta.lessonDurations = durations;
@@ -979,7 +1150,25 @@ Deno.serve(async (req: Request) => {
       }
     }
 
-    if (Array.isArray(lessonDoc.days)) {
+    if (isShsFocal && Array.isArray(lessonDoc.focalLessons)) {
+      lessonDoc.focalLessons = lessonDoc.focalLessons.map((fl: Record<string, unknown>, idx: number) => ({
+        ...fl,
+        lessonNumber: Number(fl.lessonNumber) || idx + 1,
+        remarks: '',
+      }));
+      // Also populate lightweight days summary for Marketplace preview compatibility
+      if (!Array.isArray(lessonDoc.days)) {
+        lessonDoc.days = lessonDoc.focalLessons.map((fl: Record<string, unknown>, idx: number) => ({
+          lessonNumber: Number(fl.lessonNumber) || idx + 1,
+          day: `Focal Area ${idx + 1}`,
+          focus: String(fl.focalAreaTitle || ''),
+          phase1Starter: String((fl.starter as Record<string, unknown>)?.content || ''),
+          phase2Main: String((fl.introduction as Record<string, unknown>)?.content || ''),
+          phase3Reflection: String((fl.closure as Record<string, unknown>)?.content || ''),
+          remarks: '',
+        }));
+      }
+    } else if (Array.isArray(lessonDoc.days)) {
       const daysCount = Math.min(5, Math.max(1, Number(input.daysPerWeek || 5)));
       const durations = levelKey === 'shs' ? resolveShsDurations(input.lessonDurations, daysCount) : [];
       lessonDoc.days = lessonDoc.days.map((d: Record<string, unknown>, idx: number) => {

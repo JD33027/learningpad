@@ -243,6 +243,10 @@ export default function App() {
     weekEnding: nextFridayDate(),
     daysPerWeek: 5,
     duration: '60 mins',
+    shsTemplate: 'daily', // 'daily' (Mon-Fri 80/60m) | 'focal_area' (NaCCA T-TEL 120m + STP Rubric)
+    focalAreasCount: 2,
+    focalDuration: 120,
+    customFocalAreas: '',
     lessonDurations: [80, 80, 60, 60, 60],
     competencies: [CORE_COMPETENCIES[0], CORE_COMPETENCIES[1], CORE_COMPETENCIES[3]],
     tlrs: '',
@@ -1712,6 +1716,50 @@ export default function App() {
                             </option>
                           ))}
                         </select>
+
+                        {lessonForm.levelKey === 'shs' && (
+                          <div className="mt-2.5">
+                            <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[var(--lp-muted)]">
+                              <span>SHS Official Format</span>
+                              <span className="text-emerald-700 dark:text-emerald-400">
+                                {lessonForm.shsTemplate === 'focal_area'
+                                  ? 'T-TEL 120m + STP Rubric'
+                                  : 'Mon–Fri Parallel Table'}
+                              </span>
+                            </div>
+                            <div className="mt-1 grid grid-cols-2 gap-1 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-1">
+                              {[
+                                { id: 'daily', label: 'Daily (Mon–Fri)' },
+                                { id: 'focal_area', label: 'Focal Area (T-TEL / STP)' },
+                              ].map((tpl) => {
+                                const active = (lessonForm.shsTemplate || 'daily') === tpl.id;
+                                return (
+                                  <button
+                                    key={tpl.id}
+                                    type="button"
+                                    onClick={() =>
+                                      setLessonForm({ ...lessonForm, shsTemplate: tpl.id })
+                                    }
+                                    className={`relative rounded-lg py-1.5 text-[11px] font-bold transition-colors ${
+                                      active
+                                        ? 'text-white'
+                                        : 'text-[var(--lp-muted)] hover:text-[var(--lp-text)]'
+                                    }`}
+                                  >
+                                    {active && (
+                                      <motion.span
+                                        layoutId="shsTemplatePill"
+                                        transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                        className="absolute inset-0 rounded-lg bg-emerald-700 shadow-xs"
+                                      />
+                                    )}
+                                    <span className="relative z-10">{tpl.label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
 
                       {/* Step 2: Subject & Quick NaCCA Strands */}
@@ -2406,7 +2454,14 @@ export default function App() {
                         onClick={() => handleOpenSample('shs1_math')}
                         className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lp-text)]"
                       >
-                        SHS 2 Math (2024+)
+                        SHS Daily (80/60m)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSample('shs_focal_math')}
+                        className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lp-text)]"
+                      >
+                        SHS Focal Area (T-TEL)
                       </button>
                       <button
                         type="button"
