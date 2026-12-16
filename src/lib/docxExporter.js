@@ -93,7 +93,44 @@ function fullSpanRow(label, value) {
   });
 }
 
-function vettingSignatureBlock(isShs, headteacherName = '') {
+function vettingSignatureBlock(isShs, headteacherName = '', vettingStamp = null) {
+  if (vettingStamp?.status === 'approved') {
+    return [
+      p('', { before: 120, after: 40 }),
+      new Table({
+        width: { size: 100, type: WidthType.PERCENTAGE },
+        borders: TABLE_BORDERS,
+        rows: [
+          new TableRow({
+            cantSplit: true,
+            children: [
+              cell(
+                [
+                  p(
+                    `DIGITALLY VETTED & APPROVED — ${String(
+                      vettingStamp.vettedByRole || (isShs ? 'HOD / ACADEMIC SUPERVISOR' : 'HEADTEACHER / SISO')
+                    ).toUpperCase()}`,
+                    { bold: true, size: 18, color: '0F766E' }
+                  ),
+                  p(
+                    `Vetted By: ${vettingStamp.vettedByName || headteacherName || 'School Supervisor'}    |    Date: ${
+                      vettingStamp.vettedDate || ''
+                    }`,
+                    { bold: true, size: 18 }
+                  ),
+                  ...(vettingStamp.remarks
+                    ? [p(`Remarks: ${vettingStamp.remarks}`, { size: 18 })]
+                    : []),
+                ],
+                { widthPct: 100, fill: EMERALD_SOFT }
+              ),
+            ],
+          }),
+        ],
+      }),
+    ];
+  }
+
   const supervisorLine = headteacherName
     ? `${isShs ? 'HOD / ACADEMIC SUPERVISOR' : 'HEADTEACHER / SISO'}: ${headteacherName}`
     : isShs
@@ -438,7 +475,7 @@ function buildShsLearningPlannerDocx(doc, isFreeUser, crestAsset) {
               ]
             : []),
           ...lessonBlocks,
-          ...vettingSignatureBlock(true, m.headteacherName),
+          ...vettingSignatureBlock(true, m.headteacherName, m.vettingStamp),
           ...watermarkParagraph(isFreeUser),
         ],
       },
@@ -543,7 +580,7 @@ function buildKgLessonPlanDocx(doc, isFreeUser, crestAsset) {
           centresTable,
           p('', { before: 80, after: 20 }),
           new Table({ width: { size: 100, type: WidthType.PERCENTAGE }, borders: TABLE_BORDERS, rows: playRows }),
-          ...vettingSignatureBlock(false, m.headteacherName),
+          ...vettingSignatureBlock(false, m.headteacherName, m.vettingStamp),
           ...watermarkParagraph(isFreeUser),
         ],
       },
@@ -734,7 +771,7 @@ function buildLessonPlanDocx(doc, isFreeUser, crestAsset) {
             borders: TABLE_BORDERS,
             rows: phaseTableRows,
           }),
-          ...vettingSignatureBlock(isShs, m.headteacherName),
+          ...vettingSignatureBlock(isShs, m.headteacherName, m.vettingStamp),
           ...watermarkParagraph(isFreeUser),
         ],
       },
@@ -802,7 +839,7 @@ function buildSchemeDocx(doc, isFreeUser, crestAsset) {
               ),
             ],
           }),
-          ...vettingSignatureBlock(false, m.headteacherName),
+          ...vettingSignatureBlock(false, m.headteacherName, m.vettingStamp),
           ...watermarkParagraph(isFreeUser),
         ],
       },
@@ -1009,6 +1046,7 @@ function buildExamDocx(doc, isFreeUser, crestAsset, diagramMap = {}) {
           }),
           ...theoryParagraphs,
           ...markingSchemeParagraphs,
+          ...(m.vettingStamp ? vettingSignatureBlock(false, m.headteacherName, m.vettingStamp) : []),
           ...watermarkParagraph(isFreeUser),
         ],
       },

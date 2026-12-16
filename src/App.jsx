@@ -72,6 +72,11 @@ import {
   clearPendingPaymentRecovery,
   verifyPaystackPaymentServer,
 } from './lib/marketplaceSync';
+import {
+  fetchStaffroomDashboard,
+  shareOrSubmitDocToStaffroom,
+  consumeSchoolPoolCredit,
+} from './lib/staffroomSync';
 
 // Code-split heavy views & modals for fast 3G/4G Ghana mobile loading
 const DocumentPreview = lazy(() => import('./components/DocumentPreview'));
@@ -181,6 +186,7 @@ export default function App() {
     teachersCount: 0,
   });
   const [schoolColleagues, setSchoolColleagues] = useState([]);
+  const [schoolPoolCredits, setSchoolPoolCredits] = useState(0);
   const [pendingRefBanner, setPendingRefBanner] = useState('');
   const [theme, setTheme] = useState(() => {
     try {
@@ -337,6 +343,16 @@ export default function App() {
           setReferralCount(cloud.referralCount || 0);
           setIsAdmin(Boolean(cloud.isAdmin));
           setMyTransactions(cloud.transactions || []);
+          if (cloud.profile?.schoolCode) {
+            fetchStaffroomDashboard().then((dash) => {
+              if (mounted && dash?.staffroom) {
+                setSchoolPoolCredits(Number(dash.staffroom.sharedCreditsBalance || 0));
+                if (dash.staffroom.isSchoolPackActive) setHasPaid(true);
+              }
+            });
+          } else {
+            setSchoolPoolCredits(0);
+          }
           if (cloud.referralClaimedBonus > 0) {
             setPendingRefBanner('');
             showToast(
@@ -656,7 +672,7 @@ export default function App() {
   };
 
   const runGeneration = async (docType, payload) => {
-    if (credits <= 0) {
+    if (credits <= 0 && schoolPoolCredits <= 0) {
       setPricingOpen(true);
       showToast('Your free credits are used up. Top up from GHS 5 via MoMo to continue.');
       return;
@@ -682,8 +698,19 @@ export default function App() {
         id: `doc_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       };
 
-      const nextCredits = Math.max(0, credits - 1);
-      setCredits(nextCredits);
+      let usedSchoolPool = false;
+      if (user && profile.schoolCode && schoolPoolCredits > 0) {
+        const poolRes = await consumeSchoolPoolCredit();
+        if (poolRes?.usedSchoolPool) {
+          usedSchoolPool = true;
+          setSchoolPoolCredits(Number(poolRes.remaining || 0));
+        }
+      }
+
+      const nextCredits = usedSchoolPool ? credits : Math.max(0, credits - 1);
+      if (!usedSchoolPool) {
+        setCredits(nextCredits);
+      }
 
       if (user) {
         const cloudId = await saveDocumentCloud(user, docWithId);
@@ -691,7 +718,11 @@ export default function App() {
           docWithId.id = cloudId;
           docWithId.cloudId = cloudId;
         }
-        syncTeacherCreditsCloud(user, nextCredits, hasPaid);
+        if (!usedSchoolPool) {
+          syncTeacherCreditsCloud(user, nextCredits, hasPaid);
+        } else {
+          showToast('Drafted using your School Credit Pool (personal credits untouched!).');
+        }
 
         // Silently contribute custom subjects/topics into the conflict-free community pool
         const subj = (payload.subject || '').trim();
@@ -1129,11 +1160,15 @@ export default function App() {
           <Suspense fallback={<SectionLoadingSkeleton />}>
             <DocumentPreview
               documentData={activeDoc}
-              isFreeUser={!hasPaid}
+              isFreeUser={!hasPaid && schoolPoolCredits <= 0}
+              schoolCode={profile.schoolCode || ''}
               onBack={() => setActiveDoc(null)}
               onUpgradeClick={() => setPricingOpen(true)}
               onDocumentChange={handleDocumentChange}
               onSellDocument={handleSellDocument}
+              onShareToStaffroom={async (doc, submitForVetting) => {
+                await shareOrSubmitDocToStaffroom(doc, submitForVetting);
+              }}
             />
           </Suspense>
         ) : (
@@ -1254,12 +1289,23 @@ export default function App() {
                 user={user}
                 credits={credits}
                 hasPaid={hasPaid}
+                library={library}
                 referralCode={referralCode}
                 referralCount={referralCount}
                 transactions={myTransactions}
                 communityCurriculum={communityCurriculum}
                 schoolColleagues={schoolColleagues}
                 isAdmin={isAdmin}
+                onOpenVaultDoc={(payload) => {
+                  if (!payload) return;
+                  setActiveDoc({ ...payload, id: payload.id || `vault_${Date.now()}` });
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+                onSchoolPoolUpdated={(room) => {
+                  setSchoolPoolCredits(Number(room?.sharedCreditsBalance || 0));
+                  if (room?.isSchoolPackActive) setHasPaid(true);
+                }}
+                onToast={showToast}
                 onSaveProfile={async (updated) => {
                   setProfile(updated);
                   if (user) {

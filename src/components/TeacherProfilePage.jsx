@@ -29,6 +29,7 @@ import {
 import { GHANA_REGIONS } from '../data/ghanaDistricts';
 import DistrictCombobox from './DistrictCombobox';
 import SellerPayoutCard from './SellerPayoutCard';
+import StaffroomHubPanel from './StaffroomHubPanel';
 
 const PROFILE_TABS = [
   { id: 'school', label: 'School & ID', icon: School },
@@ -42,6 +43,7 @@ export default function TeacherProfilePage({
   user,
   credits,
   hasPaid,
+  library = [],
   referralCode,
   referralCount,
   transactions = [],
@@ -52,6 +54,9 @@ export default function TeacherProfilePage({
   onAddCustomCurriculum,
   onJoinOrCreateSchoolCode,
   onProfilePayoutUpdated,
+  onOpenVaultDoc,
+  onSchoolPoolUpdated,
+  onToast,
   onOpenAuth,
   onOpenPricing,
   onOpenAdmin,
@@ -832,7 +837,7 @@ export default function TeacherProfilePage({
           </motion.form>
         )}
 
-        {/* TAB 3: SCHOOL STAFFROOM & COLLEAGUE REFERRALS */}
+        {/* TAB 3: DIGITAL SCHOOL STAFFROOM (VAULT · VETTING · NOTICES · SCHOOL POOL) */}
         {sectionTab === 'staffroom' && (
           <motion.div
             key="tab-staffroom"
@@ -840,161 +845,25 @@ export default function TeacherProfilePage({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -4 }}
             transition={{ duration: 0.18 }}
-            className="grid gap-4 md:grid-cols-2"
           >
-            {/* School Staffroom Code */}
-            <div className="lp-panel space-y-3 rounded-2xl p-5">
-              <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-blue-700 dark:text-blue-400">
-                <Users className="h-4 w-4" />
-                <span>School Staffroom Code</span>
-              </div>
-              <p className="text-xs text-[var(--lp-muted)]">
-                Link colleagues at your school so everyone automatically shares one official School Crest, District &amp; Headteacher letterhead.
-              </p>
-
-              {form.schoolCode ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3.5 py-2.5">
-                    <div>
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-                        Active School Code
-                      </p>
-                      <p className="font-mono-code text-xl font-extrabold tracking-widest text-[var(--lp-text)]">
-                        {form.schoolCode}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(form.schoolCode);
-                        setCopiedSchoolCode(true);
-                        setTimeout(() => setCopiedSchoolCode(false), 2000);
-                      }}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[var(--lp-border)] bg-[var(--lp-surface)] px-3 py-1.5 text-xs font-bold text-[var(--lp-text)]"
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>{copiedSchoolCode ? 'Copied' : 'Copy'}</span>
-                    </button>
-                  </div>
-
-                  {schoolColleagues.length > 0 && (
-                    <div className="divide-y divide-[var(--lp-border)] rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-3">
-                      {schoolColleagues.map((c, idx) => (
-                        <div key={idx} className="flex items-center justify-between py-2 text-xs">
-                          <span className="font-semibold text-[var(--lp-text)]">
-                            {[c.title, c.fullName].filter(Boolean).join(' ')}
-                            {c.isMe ? ' (You)' : ''}
-                          </span>
-                          <span className="text-[10px] text-[var(--lp-muted)]">
-                            {c.defaultSubject || c.defaultClass}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  disabled={staffroomBusy}
-                  onClick={handleCreateStaffroom}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-blue-700 px-4 py-2.5 text-xs font-bold text-white hover:bg-blue-600 disabled:opacity-60"
-                >
-                  <KeyRound className="h-3.5 w-3.5" />
-                  <span>{staffroomBusy ? 'Generating...' : 'Generate School Code'}</span>
-                </button>
-              )}
-
-              <div className="border-t border-[var(--lp-border)] pt-3">
-                <label className="lp-label">Join with a colleague&apos;s code</label>
-                <div className="mt-1.5 flex gap-2">
-                  <input
-                    type="text"
-                    maxLength={8}
-                    value={joinCodeInput}
-                    onChange={(e) => setJoinCodeInput(e.target.value.toUpperCase())}
-                    placeholder="e.g. A7F3B9"
-                    className="lp-input font-mono-code text-xs uppercase"
-                  />
-                  <button
-                    type="button"
-                    disabled={staffroomBusy || !joinCodeInput.trim()}
-                    onClick={handleJoinStaffroom}
-                    className="shrink-0 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-surface)] px-4 text-xs font-bold text-[var(--lp-text)] hover:border-emerald-600 disabled:opacity-50"
-                  >
-                    Join
-                  </button>
-                </div>
-              </div>
-
-              {staffroomMsg && (
-                <p
-                  className={`rounded-lg px-3 py-2 text-xs font-semibold ${
-                    /not found|no school staffroom|could not/i.test(staffroomMsg)
-                      ? 'bg-red-500/12 text-red-600 dark:text-red-400'
-                      : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                  }`}
-                >
-                  {staffroomMsg}
-                </p>
-              )}
-            </div>
-
-            {/* Referral Invite Card */}
-            <div className="lp-panel space-y-3 rounded-2xl p-5">
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                Invite Teachers · Earn +5 Credits Each
-              </p>
-              <p className="text-xs leading-relaxed text-[var(--lp-muted)]">
-                {referralCount > 0
-                  ? `${referralCount} colleague${referralCount === 1 ? '' : 's'} already joined via your invite link!`
-                  : 'Share your personal link in your school or district WhatsApp group. Every colleague who signs in earns you +5 free credits automatically.'}
-              </p>
-              {user && referralCode ? (
-                <div className="space-y-2.5 pt-1">
-                  <p className="truncate rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-3 py-2 font-mono-code text-[11px] text-[var(--lp-muted)]">
-                    {inviteUrl}
-                  </p>
-                  <div className="grid grid-cols-2 gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        navigator.clipboard?.writeText(inviteUrl);
-                        setCopiedRef(true);
-                        setTimeout(() => setCopiedRef(false), 2000);
-                      }}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-surface)] py-2.5 text-xs font-bold text-[var(--lp-text)]"
-                    >
-                      <Copy className="h-3.5 w-3.5" />
-                      <span>{copiedRef ? 'Copied!' : 'Copy Link'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const msg = `I use LearningPad GH to prepare GES/NaCCA Lesson Plans, Schemes & Exams in Microsoft Word (.docx) in seconds. Join with my link for bonus free credits: ${inviteUrl}`;
-                        window.open(
-                          `https://wa.me/?text=${encodeURIComponent(msg)}`,
-                          '_blank',
-                          'noopener,noreferrer'
-                        );
-                      }}
-                      className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-700 py-2.5 text-xs font-bold text-white hover:bg-emerald-600"
-                    >
-                      <Share2 className="h-3.5 w-3.5" />
-                      <span>Share on WhatsApp</span>
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <button
-                  type="button"
-                  onClick={onOpenAuth}
-                  className="w-full rounded-xl bg-emerald-700 py-2.5 text-xs font-bold text-white"
-                >
-                  Sign In to Unlock Personal Invite Link
-                </button>
-              )}
-            </div>
+            <StaffroomHubPanel
+              user={user}
+              form={form}
+              library={library}
+              referralCode={referralCode}
+              referralCount={referralCount}
+              inviteUrl={inviteUrl}
+              staffroomBusy={staffroomBusy}
+              staffroomMsg={staffroomMsg}
+              joinCodeInput={joinCodeInput}
+              setJoinCodeInput={setJoinCodeInput}
+              onCreateStaffroom={handleCreateStaffroom}
+              onJoinStaffroom={handleJoinStaffroom}
+              onOpenAuth={onOpenAuth}
+              onOpenVaultDoc={onOpenVaultDoc}
+              onSchoolPoolUpdated={onSchoolPoolUpdated}
+              onToast={onToast}
+            />
           </motion.div>
         )}
 

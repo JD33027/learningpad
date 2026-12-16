@@ -11,6 +11,8 @@ import {
   PenLine,
   SlidersHorizontal,
   Store,
+  Users,
+  ShieldCheck,
 } from 'lucide-react';
 import {
   refineDocument,
@@ -63,15 +65,18 @@ function EditableText({ value, onChange, className = '', multiline = false }) {
 export default function DocumentPreview({
   documentData,
   isFreeUser,
+  schoolCode = '',
   onBack,
   onUpgradeClick,
   onDocumentChange,
   onSellDocument,
+  onShareToStaffroom,
 }) {
   const [downloading, setDownloading] = useState(false);
   const [downloadedRecently, setDownloadedRecently] = useState(false);
   const [showMarkingScheme, setShowMarkingScheme] = useState(true);
   const [notice, setNotice] = useState('');
+  const [staffroomSharing, setStaffroomSharing] = useState('');
 
   if (!documentData) return null;
 
@@ -193,6 +198,49 @@ export default function DocumentPreview({
                 {showMarkingScheme ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
                 <span>{showMarkingScheme ? 'Hide Scheme' : 'Show Scheme'}</span>
               </button>
+            )}
+
+            {!documentData.isSample && schoolCode && onShareToStaffroom && (
+              <>
+                <button
+                  type="button"
+                  disabled={Boolean(staffroomSharing)}
+                  onClick={async () => {
+                    setStaffroomSharing('vault');
+                    try {
+                      await onShareToStaffroom(documentData, false);
+                      flashNotice(`Shared freely to your School Vault (${schoolCode})!`);
+                    } catch (err) {
+                      flashNotice(err?.message || 'Could not share to School Vault.');
+                    } finally {
+                      setStaffroomSharing('');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-xs font-bold text-emerald-700 transition hover:bg-emerald-500/20 dark:text-emerald-300"
+                >
+                  <Users className="h-3.5 w-3.5" />
+                  <span>{staffroomSharing === 'vault' ? 'Sharing...' : 'School Vault'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={Boolean(staffroomSharing)}
+                  onClick={async () => {
+                    setStaffroomSharing('vet');
+                    try {
+                      await onShareToStaffroom(documentData, true);
+                      flashNotice('Submitted to your HOD / Headteacher Vetting Inbox!');
+                    } catch (err) {
+                      flashNotice(err?.message || 'Could not submit for vetting.');
+                    } finally {
+                      setStaffroomSharing('');
+                    }
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-blue-500/35 bg-blue-500/10 px-3 py-2 text-xs font-bold text-blue-700 transition hover:bg-blue-500/20 dark:text-blue-300"
+                >
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  <span>{staffroomSharing === 'vet' ? 'Sending...' : 'Submit Vetting'}</span>
+                </button>
+              </>
             )}
 
             {!documentData.isSample && onSellDocument && (
@@ -898,7 +946,7 @@ function LessonPlanSheet({ doc, isShs, formatType, isFreeUser, onMetaChange, onD
         </table>
       </div>
 
-      <VettingBox isShs={isShs} headteacherName={m.headteacherName} />
+      <VettingBox isShs={isShs} headteacherName={m.headteacherName} vettingStamp={m.vettingStamp} />
       {isFreeUser && <PreviewWatermark />}
     </div>
   );
@@ -1304,7 +1352,7 @@ function ShsLearningPlannerSheet({ doc, isFreeUser, onMetaChange, onDayChange })
         })}
       </div>
 
-      <VettingBox isShs headteacherName={m.headteacherName} />
+      <VettingBox isShs headteacherName={m.headteacherName} vettingStamp={m.vettingStamp} />
       {isFreeUser && <PreviewWatermark />}
     </div>
   );
@@ -1465,7 +1513,7 @@ function KgLessonPlanSheet({ doc, isFreeUser, onMetaChange, onDayChange }) {
         </table>
       </div>
 
-      <VettingBox isShs={false} headteacherName={m.headteacherName} />
+      <VettingBox isShs={false} headteacherName={m.headteacherName} vettingStamp={m.vettingStamp} />
       {isFreeUser && <PreviewWatermark />}
     </div>
   );
@@ -1584,7 +1632,7 @@ function SchemeSheet({ doc, isFreeUser, onMetaChange, onWeekChange }) {
         </table>
       </div>
 
-      <VettingBox isShs={false} headteacherName={m.headteacherName} />
+      <VettingBox isShs={false} headteacherName={m.headteacherName} vettingStamp={m.vettingStamp} />
       {isFreeUser && <PreviewWatermark />}
     </div>
   );
@@ -1817,12 +1865,37 @@ function ExamSheet({
         </div>
       )}
 
+      {m.vettingStamp && (
+        <VettingBox isShs={false} headteacherName={m.headteacherName} vettingStamp={m.vettingStamp} />
+      )}
       {isFreeUser && <PreviewWatermark />}
     </div>
   );
 }
 
-function VettingBox({ isShs, headteacherName = '' }) {
+function VettingBox({ isShs, headteacherName = '', vettingStamp = null }) {
+  if (vettingStamp?.status === 'approved') {
+    return (
+      <div className="lp-avoid-break rounded-lg border-2 border-[#1C5D4A] bg-[#EAF2EE] p-3.5 text-xs text-[#132620]">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-bold uppercase tracking-wider text-[#1C5D4A]">
+            ✓ Digitally Vetted &amp; Approved — {vettingStamp.vettedByRole || (isShs ? 'HOD / Academic Supervisor' : 'Headteacher / SISO')}
+          </p>
+          <span className="rounded border border-[#1C5D4A] bg-white px-2 py-0.5 font-mono-code text-[10px] font-bold uppercase text-[#1C5D4A]">
+            STAMPED · {vettingStamp.vettedDate}
+          </span>
+        </div>
+        <p className="mt-1.5">
+          <strong>Vetted By:</strong> {vettingStamp.vettedByName || headteacherName || 'School Supervisor'}
+        </p>
+        {vettingStamp.remarks && (
+          <p className="mt-1">
+            <strong>Remarks:</strong> {vettingStamp.remarks}
+          </p>
+        )}
+      </div>
+    );
+  }
   return (
     <div className="lp-avoid-break border border-[#3B4A44] bg-[#F8F5EE] p-3.5 text-xs text-[#132620]">
       <p className="font-bold uppercase tracking-wider">

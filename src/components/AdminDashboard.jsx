@@ -26,6 +26,10 @@ import {
   adminFetchMarketplaceQueue,
   adminModerateMarketplaceListing,
 } from '../lib/marketplaceSync';
+import {
+  adminFetchSchoolStaffrooms,
+  adminGrantSchoolPoolCredits,
+} from '../lib/staffroomSync';
 
 export default function AdminDashboard({
   user,
@@ -38,6 +42,7 @@ export default function AdminDashboard({
   const [data, setData] = useState(null);
   const [curriculumQueue, setCurriculumQueue] = useState([]);
   const [marketData, setMarketData] = useState({ listings: [], purchases: [] });
+  const [schoolStaffrooms, setSchoolStaffrooms] = useState([]);
   const [moderatingId, setModeratingId] = useState(null);
   const [section, setSection] = useState('teachers'); // 'teachers' | 'market' | 'curriculum' | 'transactions' | 'documents'
   const [query, setQuery] = useState('');
@@ -53,14 +58,16 @@ export default function AdminDashboard({
     setLoading(true);
     setError('');
     try {
-      const [overview, queue, mkt] = await Promise.all([
+      const [overview, queue, mkt, rooms] = await Promise.all([
         fetchAdminOverview(),
         adminFetchCurriculumQueue().catch(() => []),
         adminFetchMarketplaceQueue().catch(() => ({ listings: [], purchases: [] })),
+        adminFetchSchoolStaffrooms().catch(() => []),
       ]);
       setData(overview);
       setCurriculumQueue(queue || []);
       setMarketData(mkt || { listings: [], purchases: [] });
+      setSchoolStaffrooms(rooms || []);
     } catch (err) {
       setError(err?.message || 'Unable to load founder dashboard.');
     } finally {
@@ -272,6 +279,7 @@ export default function AdminDashboard({
               <div className="no-scrollbar flex w-full gap-1 overflow-x-auto rounded-xl border border-[var(--lp-border)] bg-[var(--lp-surface)] p-1 sm:w-auto">
                 {[
                   { id: 'teachers', label: `Teachers (${data?.teachers?.length || 0})` },
+                  { id: 'schools', label: `School Pools (${schoolStaffrooms.length})` },
                   { id: 'market', label: `Market (${marketData.listings.length})` },
                   { id: 'curriculum', label: `Curriculum (${curriculumQueue.length})` },
                   { id: 'transactions', label: `MoMo (${data?.transactions?.length || 0})` },
@@ -305,6 +313,77 @@ export default function AdminDashboard({
                 </div>
               )}
             </div>
+
+            {/* SCHOOL CREDIT POOLS & DIGITAL STAFFROOMS */}
+            {section === 'schools' && (
+              <div className="lp-panel rounded-2xl p-4 sm:p-5">
+                {schoolStaffrooms.length === 0 ? (
+                  <p className="py-10 text-center text-xs text-[var(--lp-muted)]">
+                    No active School Staffrooms yet. When a teacher creates a 6-character School Code, it appears here so you can grant School Staff Packs!
+                  </p>
+                ) : (
+                  <div className="divide-y divide-[var(--lp-border)]">
+                    {schoolStaffrooms.map((room) => (
+                      <div
+                        key={room.schoolCode}
+                        className="flex flex-col justify-between gap-3 py-4 sm:flex-row sm:items-center"
+                      >
+                        <div className="min-w-0 space-y-0.5">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono-code rounded bg-emerald-500/15 px-2 py-0.5 text-xs font-extrabold tracking-widest text-emerald-700 dark:text-emerald-300">
+                              {room.schoolCode}
+                            </span>
+                            <span className="text-sm font-bold text-[var(--lp-text)]">
+                              {room.schoolName || 'Unnamed School'}
+                            </span>
+                          </div>
+                          <p className="text-xs text-[var(--lp-muted)]">
+                            {room.membersCount} staff connected · {room.vaultDocsCount} vault/vetting docs
+                          </p>
+                          <p className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                            Shared Pool: {room.sharedCreditsBalance} credits
+                          </p>
+                        </div>
+
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {[
+                            { amt: 150, label: '+150 Dept' },
+                            { amt: 500, label: '+500 School Pack' },
+                            { amt: 1500, label: '+1,500 Term' },
+                          ].map((g) => (
+                            <button
+                              key={g.amt}
+                              type="button"
+                              disabled={grantingId === room.schoolCode}
+                              onClick={async () => {
+                                setGrantingId(room.schoolCode);
+                                try {
+                                  const res = await adminGrantSchoolPoolCredits({
+                                    schoolCode: room.schoolCode,
+                                    creditsToAdd: g.amt,
+                                  });
+                                  showToast(
+                                    `Granted +${g.amt} shared credits to ${room.schoolCode} (Pool: ${res.sharedCreditsBalance})`
+                                  );
+                                  await loadData();
+                                } catch (err) {
+                                  showToast(err?.message || 'Could not grant school pool credits.');
+                                } finally {
+                                  setGrantingId(null);
+                                }
+                              }}
+                              className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-600 disabled:opacity-50"
+                            >
+                              {g.label}
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
 
             {/* TEACHERS & SCHOOL PACK GRANTS */}
             {section === 'teachers' && (
