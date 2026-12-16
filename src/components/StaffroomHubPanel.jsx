@@ -19,7 +19,6 @@ import {
   ShieldCheck,
   Loader2,
   Send,
-  Sparkles,
 } from 'lucide-react';
 import {
   SCHOOL_POOL_PACKS,
@@ -896,7 +895,7 @@ export default function StaffroomHubPanel({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <span className="inline-flex items-center gap-1 rounded-md bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-300">
-                  <Sparkles className="h-3 w-3" />
+                  <Coins className="h-3 w-3" />
                   Shared School MoMo Wallet
                 </span>
                 <h4 className="lp-display mt-1 text-xl text-[var(--lp-text)]">

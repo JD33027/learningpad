@@ -15,7 +15,6 @@ import {
   CheckCircle2,
   Plus,
   Users,
-  Sparkles,
   Globe2,
   KeyRound,
   X,
@@ -712,7 +711,7 @@ export default function TeacherProfilePage({
             <div className="space-y-2.5 border-t border-[var(--lp-border)] pt-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <BookOpen className="h-3.5 w-3.5" />
                   <span>Pin Subjects You Teach</span>
                 </p>
                 <div className="relative w-full sm:w-56">

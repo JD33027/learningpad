@@ -4,7 +4,6 @@ import {
   Store,
   Search,
   Upload,
-  Sparkles,
   CheckCircle2,
   Star,
   Download,
@@ -1396,7 +1395,7 @@ export default function MarketplacePage({
                       : 'text-[var(--lp-muted)] hover:text-[var(--lp-text)]'
                   }`}
                 >
-                  <Sparkles className="h-3.5 w-3.5" />
+                  <BookOpen className="h-3.5 w-3.5" />
                   <span>From My Library ({sellableLibraryDocs.length})</span>
                 </button>
                 <button

@@ -6,7 +6,6 @@ import {
   ChevronUp,
   ChevronLeft,
   ChevronRight,
-  Sparkles,
   RotateCcw,
   Clock,
   BookOpen,
@@ -194,7 +193,7 @@ export function LessonCustomizerWizard({
               {/* Auto-Fill Reassurance + Reset Bar */}
               <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-emerald-500/20 bg-emerald-500/8 px-2.5 py-1.5 text-[11px]">
                 <span className="inline-flex items-center gap-1.5 text-emerald-800 dark:text-emerald-300">
-                  <Sparkles className="h-3 w-3 shrink-0 text-amber-500" />
+                  <SlidersHorizontal className="h-3 w-3 shrink-0 text-amber-500" />
                   <span>Every field is optional — leave blank to auto-generate.</span>
                 </span>
                 {customCount > 0 && (
