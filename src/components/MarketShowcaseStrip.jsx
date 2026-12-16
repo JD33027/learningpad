@@ -55,12 +55,37 @@ export default function MarketShowcaseStrip({
 
       {approved.length > 0 ? (
         <div className="no-scrollbar mt-4 flex gap-3 overflow-x-auto pb-1 md:grid md:grid-cols-3 md:overflow-visible">
-          {approved.map((item) => (
+          {approved.map((item) => {
+            const thumbSrc =
+              item.preview_data?.previewThumbUrl ||
+              item.preview_data?.previewImageUrl ||
+              item.preview_data?.previewImageDataUrl ||
+              '';
+            return (
             <div
               key={item.id}
-              className="flex w-[265px] shrink-0 flex-col justify-between rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-bg)] p-3.5 transition hover:border-emerald-600/60 md:w-auto"
+              className="flex w-[265px] shrink-0 flex-col justify-between overflow-hidden rounded-2xl border border-[var(--lp-border)] bg-[var(--lp-bg)] p-3.5 transition hover:border-emerald-600/60 md:w-auto"
             >
               <div>
+                {thumbSrc && (
+                  <button
+                    type="button"
+                    onClick={() => onPreviewListing(item)}
+                    className="relative mb-2.5 block w-full overflow-hidden rounded-xl border border-[var(--lp-border)] bg-white"
+                  >
+                    <img
+                      src={thumbSrc}
+                      alt={`Page 1 preview of ${item.title}`}
+                      loading="lazy"
+                      draggable={false}
+                      onContextMenu={(e) => e.preventDefault()}
+                      className="h-28 w-full object-cover object-top"
+                    />
+                    <span className="pointer-events-none absolute right-2 bottom-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[9px] font-bold uppercase text-amber-300">
+                      Page 1 Preview
+                    </span>
+                  </button>
+                )}
                 <div className="flex items-center justify-between gap-2">
                   <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
                     {DOC_TYPE_LABELS[item.doc_type] || item.doc_type}
@@ -111,7 +136,8 @@ export default function MarketShowcaseStrip({
                 </button>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--lp-border)] bg-[var(--lp-subtle)] p-4">

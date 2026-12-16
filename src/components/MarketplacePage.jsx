@@ -705,12 +705,47 @@ export default function MarketplacePage({
               {approvedListings.map((item) => {
                 const isMine = user && item.seller_user_id === user.id;
                 const owned = isMine || purchasedIds.has(item.id);
+                const thumbSrc =
+                  item.preview_data?.previewThumbUrl ||
+                  item.preview_data?.previewImageUrl ||
+                  item.preview_data?.previewImageDataUrl ||
+                  '';
                 return (
                   <div
                     key={item.id}
-                    className="lp-panel flex flex-col justify-between rounded-2xl p-4 transition hover:border-emerald-600/60"
+                    className="lp-panel flex flex-col justify-between overflow-hidden rounded-2xl p-4 transition hover:border-emerald-600/60"
                   >
                     <div>
+                      {thumbSrc && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setCheckoutError('');
+                            setPreviewListing(item);
+                          }}
+                          className="group relative mb-3 block w-full overflow-hidden rounded-xl border border-[var(--lp-border)] bg-white text-left"
+                        >
+                          <img
+                            src={thumbSrc}
+                            alt={`Page 1 preview of ${item.title}`}
+                            loading="lazy"
+                            draggable={false}
+                            onContextMenu={(e) => e.preventDefault()}
+                            className="h-36 w-full object-cover object-top transition duration-300 group-hover:scale-[1.02]"
+                          />
+                          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/80 via-black/35 to-transparent px-2.5 py-1.5 text-[10px] font-bold text-white">
+                            <span className="inline-flex items-center gap-1">
+                              <Lock className="h-2.5 w-2.5 text-amber-300" />
+                              Page 1 Preview
+                            </span>
+                            {item.preview_data?.pageCount > 1 && (
+                              <span className="rounded bg-black/50 px-1.5 py-0.5 text-[9px] text-emerald-200">
+                                {item.preview_data.pageCount} pages
+                              </span>
+                            )}
+                          </div>
+                        </button>
+                      )}
                       <div className="flex items-center justify-between gap-2">
                         <span className="rounded-md bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
                           {DOC_TYPE_LABELS[item.doc_type] || item.doc_type}
@@ -1168,13 +1203,18 @@ export default function MarketplacePage({
                   </span>
                 </div>
 
-                {previewListing.preview_data?.previewImageDataUrl && (
-                  <div className="relative z-20 overflow-hidden rounded-xl border border-[var(--lp-border)]">
+                {(previewListing.preview_data?.previewImageUrl ||
+                  previewListing.preview_data?.previewImageDataUrl) && (
+                  <div className="relative z-20 overflow-hidden rounded-xl border border-[var(--lp-border)] bg-white">
                     <img
-                      src={previewListing.preview_data.previewImageDataUrl}
+                      src={
+                        previewListing.preview_data.previewImageUrl ||
+                        previewListing.preview_data.previewImageDataUrl
+                      }
                       alt="Watermarked Page 1 Preview"
                       draggable={false}
-                      className="max-h-72 w-full object-contain bg-white"
+                      onContextMenu={(e) => e.preventDefault()}
+                      className="max-h-96 w-full select-none object-contain bg-white"
                     />
                   </div>
                 )}
@@ -1466,6 +1506,13 @@ export default function MarketplacePage({
                           className="hidden"
                         />
                       </label>
+                      {uploadFile &&
+                        (uploadFile.type === 'application/pdf' ||
+                          /\.pdf$/i.test(uploadFile.name || '')) && (
+                          <p className="mt-1.5 rounded-lg bg-emerald-500/12 px-2.5 py-1.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                            ✓ PDF detected — Cloudinary will automatically generate a watermarked, bottom-blurred Page 1 preview for buyers!
+                          </p>
+                        )}
                     </div>
 
                     <div className="grid gap-2.5 sm:grid-cols-3">

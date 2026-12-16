@@ -35,6 +35,58 @@ async function callEdgeFunction(fnName, payload, requireAuth = true) {
   return data;
 }
 
+function readFileAsDataUrl(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => reject(new Error('Could not read file for preview.'));
+    reader.readAsDataURL(file);
+  });
+}
+
+/**
+ * Uploads a PDF (auto-rasterizes Page 1!) or sample image to Cloudinary via our signed Edge Function.
+ * Stores ONLY a watermarked, bottom-blurred Page-1 JPG on Cloudinary CDN so buyers can inspect
+ * real formatting without ever accessing Page 2+ or an unwatermarked copy.
+ * Returns null gracefully if Cloudinary secrets are not configured yet.
+ */
+export async function uploadPreviewToCloudinary({ file = null, dataUrl = '', alreadyBaked = false }) {
+  try {
+    let payloadDataUrl = dataUrl;
+    let isPdf = /^data:application\/pdf/i.test(dataUrl);
+
+    if (!payloadDataUrl && file) {
+      isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+      if (file.size > 10 * 1024 * 1024) return null;
+      payloadDataUrl = await readFileAsDataUrl(file);
+    }
+
+    if (!payloadDataUrl) return null;
+
+    const res = await callEdgeFunction(
+      'cloudinary-preview',
+      {
+        fileDataUrl: payloadDataUrl,
+        isPdf,
+        alreadyBaked,
+      },
+      true
+    );
+
+    if (res?.previewUrl) {
+      return {
+        previewImageUrl: res.previewUrl,
+        previewThumbUrl: res.thumbUrl || res.previewUrl,
+        pageCount: Number(res.pages || 1),
+      };
+    }
+    return null;
+  } catch (err) {
+    console.warn('Cloudinary preview fallback:', err?.message || err);
+    return null;
+  }
+}
+
 /**
  * Generates a strict 25% free preview object from a LearningPad document
  * so buyers can inspect structure & quality WITHOUT leaking the full paid document.
@@ -44,9 +96,19 @@ export function buildSafePreviewFromDoc(doc) {
   const m = doc.meta || {};
 
   if (doc.docType === 'exam') {
-    const mcqs = Array.isArray(doc.sectionA) ? doc.sectionA : [];
-    const theory = Array.isArray(doc.sectionB) ? doc.sectionB : [];
-    const hasDiagrams = theory.some((q) => Boolean(q?.diagram));
+    const mcqs = Array.isArray(doc.objectives)
+      ? doc.objectives
+      : Array.isArray(doc.sectionA)
+        ? doc.sectionA
+        : [];
+    const theory = Array.isArray(doc.theory)
+      ? doc.theory
+      : Array.isArray(doc.sectionB)
+        ? doc.sectionB
+        : [];
+    const hasDiagrams =
+      theory.some((q) => Boolean(q?.diagram)) || mcqs.some((q) => Boolean(q?.diagram));
+    const hasTos = Boolean(doc.tableOfSpecification?.rows?.length);
     const sampleMcqs = mcqs.slice(0, 2).map((q, i) => ({
       num: i + 1,
       question: q.question,
@@ -63,6 +125,7 @@ export function buildSafePreviewFromDoc(doc) {
         `${mcqs.length} WAEC/BECE-style Objective Questions`,
         `${theory.length} Structured Theory Questions with mark breakdowns`,
         'Complete separate-page Official Marking Scheme included',
+        ...(hasTos ? ['Includes NaCCA DoK 1–4 Table of Specification (Test Blueprint)'] : []),
         ...(hasDiagrams ? ['Includes crisp mathematical vector diagrams'] : []),
       ],
       sampleMcqs,
@@ -397,8 +460,26 @@ export async function publishUploadedFileToMarket({
   const sellerDisplayName = [profile.title, profile.teacherName].filter(Boolean).join(' ').trim() || 'Educator';
   const initialStatus = isAdmin || profile.isVerifiedSeller ? 'approved' : 'pending';
 
+  // Generate/host fast watermarked Page-1 preview on Cloudinary CDN:
+  // 1) If teacher uploaded a sample screenshot, host it cleanly on Cloudinary CDN (instead of storing bulky base64 in Postgres).
+  // 2) If teacher uploaded a PDF without a screenshot, Cloudinary automatically extracts Page 1 + bakes watermark & bottom blur!
+  let cloudPreview = null;
+  const isPdfFile = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+  if (previewImageDataUrl) {
+    cloudPreview = await uploadPreviewToCloudinary({
+      dataUrl: previewImageDataUrl,
+      alreadyBaked: true,
+    });
+  } else if (isPdfFile && file.size <= 10 * 1024 * 1024) {
+    cloudPreview = await uploadPreviewToCloudinary({
+      file,
+      alreadyBaked: false,
+    });
+  }
+
   const highlights = [
     `Original Educator File (${file.name.split('.').pop()?.toUpperCase() || 'DOC'})`,
+    ...(cloudPreview?.pageCount > 1 ? [`${cloudPreview.pageCount} Pages · Watermarked Page 1 Preview`] : []),
     ...(hasMarkingScheme ? ['Includes Official Marking Scheme'] : []),
     ...(hasDiagrams ? ['Includes Diagrams / Illustrations'] : []),
     ...(previewNotes
@@ -430,7 +511,10 @@ export async function publishUploadedFileToMarket({
         fileSizeKB: Math.max(1, Math.round(file.size / 1024)),
         highlights,
         sampleNotes: (previewNotes || '').trim().slice(0, 400),
-        previewImageDataUrl: previewImageDataUrl || '',
+        previewImageUrl: cloudPreview?.previewImageUrl || '',
+        previewThumbUrl: cloudPreview?.previewThumbUrl || '',
+        pageCount: cloudPreview?.pageCount || null,
+        previewImageDataUrl: cloudPreview?.previewImageUrl ? '' : previewImageDataUrl || '',
       },
       has_marking_scheme: Boolean(hasMarkingScheme),
       has_diagrams: Boolean(hasDiagrams),
