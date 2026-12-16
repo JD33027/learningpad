@@ -1,0 +1,37 @@
+{
+  "name": "LearningPad GH — GES & NaCCA Teacher Studio",
+  "short_name": "LearningPad",
+  "description": "Prepare official GES & NaCCA Weekly Lesson Plans, 12-Week Schemes of Learning, and BECE/WASSCE Exam Papers in editable Microsoft Word (.docx) and PDF.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#000000",
+  "theme_color": "#0B4F3E",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/learningpad-google-oauth-120x120.png",
+      "sizes": "120x120",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Draft Lesson Plan",
+      "short_name": "Lesson Plan",
+      "url": "/?tab=lesson"
+    },
+    {
+      "name": "Staffroom Market",
+      "short_name": "Market",
+      "url": "/?tab=market"
+    }
+  ]
+}

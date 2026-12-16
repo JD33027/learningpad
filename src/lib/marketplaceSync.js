@@ -190,6 +190,54 @@ export async function fetchMarketplaceListings() {
   return data || [];
 }
 
+export async function fetchSingleMarketplaceListing(listingId) {
+  if (!isSupabaseConfigured || !supabase || !listingId) return null;
+  const { data, error } = await supabase
+    .from('marketplace_listings')
+    .select('*')
+    .eq('id', listingId)
+    .maybeSingle();
+  if (error) return null;
+  return data || null;
+}
+
+const PENDING_PAYSTACK_KEY = 'learningpad_gh_pending_paystack_v1';
+
+export function savePendingPaymentRecovery(payload) {
+  try {
+    sessionStorage.setItem(
+      PENDING_PAYSTACK_KEY,
+      JSON.stringify({ ...payload, savedAt: Date.now() })
+    );
+  } catch {
+    /* ignore */
+  }
+}
+
+export function peekPendingPaymentRecovery() {
+  try {
+    const raw = sessionStorage.getItem(PENDING_PAYSTACK_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    // Expire recovery attempts older than 45 minutes
+    if (!parsed?.reference || Date.now() - Number(parsed.savedAt || 0) > 45 * 60 * 1000) {
+      sessionStorage.removeItem(PENDING_PAYSTACK_KEY);
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
+export function clearPendingPaymentRecovery() {
+  try {
+    sessionStorage.removeItem(PENDING_PAYSTACK_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 export async function fetchMyMarketplaceActivity(userId) {
   if (!isSupabaseConfigured || !supabase || !userId) {
     return { purchases: [], sales: [], totalEarningsGHS: 0 };

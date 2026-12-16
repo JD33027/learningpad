@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, lazy, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   BookOpen,
@@ -40,7 +40,6 @@ import {
   parseTeacherPrompt,
   buildSampleDocument,
 } from './lib/generatorEngine';
-import { downloadDocumentAsDocx } from './lib/docxExporter';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import {
   captureReferralCodeFromUrl,
@@ -58,18 +57,39 @@ import {
   joinOrCreateSchoolStaffroom,
   fetchSchoolColleagues,
 } from './lib/teacherSync';
-import DocumentPreview from './components/DocumentPreview';
 import LivePaperBlueprint from './components/LivePaperBlueprint';
-import PricingModal from './components/PricingModal';
-import TeacherProfileModal from './components/TeacherProfileModal';
-import TeacherProfilePage from './components/TeacherProfilePage';
 import SchoolsDirectorySection from './components/SchoolsDirectorySection';
 import MarketShowcaseStrip from './components/MarketShowcaseStrip';
-import MarketplacePage from './components/MarketplacePage';
-import { fetchMarketplaceListings } from './lib/marketplaceSync';
-import AuthModal from './components/AuthModal';
-import AdminDashboard from './components/AdminDashboard';
-import LegalPage from './components/LegalPage';
+import {
+  fetchMarketplaceListings,
+  fetchSingleMarketplaceListing,
+  peekPendingPaymentRecovery,
+  clearPendingPaymentRecovery,
+  verifyPaystackPaymentServer,
+} from './lib/marketplaceSync';
+
+// Code-split heavy views & modals for fast 3G/4G Ghana mobile loading
+const DocumentPreview = lazy(() => import('./components/DocumentPreview'));
+const PricingModal = lazy(() => import('./components/PricingModal'));
+const TeacherProfileModal = lazy(() => import('./components/TeacherProfileModal'));
+const TeacherProfilePage = lazy(() => import('./components/TeacherProfilePage'));
+const MarketplacePage = lazy(() => import('./components/MarketplacePage'));
+const AuthModal = lazy(() => import('./components/AuthModal'));
+const AdminDashboard = lazy(() => import('./components/AdminDashboard'));
+const LegalPage = lazy(() => import('./components/LegalPage'));
+
+function SectionLoadingSkeleton() {
+  return (
+    <div className="lp-panel animate-pulse space-y-4 rounded-2xl p-6">
+      <div className="h-6 w-48 rounded-lg bg-[var(--lp-subtle)]" />
+      <div className="h-4 w-72 rounded bg-[var(--lp-subtle)]" />
+      <div className="grid gap-3 pt-2 sm:grid-cols-2">
+        <div className="h-24 rounded-xl bg-[var(--lp-subtle)]" />
+        <div className="h-24 rounded-xl bg-[var(--lp-subtle)]" />
+      </div>
+    </div>
+  );
+}
 
 const STORAGE_KEYS = {
   profile: 'learningpad_gh_profile_v1',
@@ -148,6 +168,7 @@ export default function App() {
   const [featuredListings, setFeaturedListings] = useState([]);
   const [pendingPreviewListing, setPendingPreviewListing] = useState(null);
   const [autoOpenSellModal, setAutoOpenSellModal] = useState(false);
+  const [deferredInstallPrompt, setDeferredInstallPrompt] = useState(null);
   const [schoolsDirectory, setSchoolsDirectory] = useState({
     schools: [],
     regionsCount: 0,
@@ -342,10 +363,100 @@ export default function App() {
       setSchoolsDirectory(directory);
       setFeaturedListings(listings || []);
     });
+
+    // Handle ?listing=<uuid> direct share links & ?tab= PWA shortcuts
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const listingParam = (params.get('listing') || '').trim();
+      const tabParam = (params.get('tab') || '').trim();
+      if (listingParam) {
+        params.delete('listing');
+        const nextSearch = params.toString();
+        window.history.replaceState(
+          {},
+          '',
+          `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
+        );
+        fetchSingleMarketplaceListing(listingParam).then((found) => {
+          if (!active || !found) return;
+          setPendingPreviewListing(found);
+          setActiveTab('market');
+        });
+      } else if (['lesson', 'scheme', 'exam', 'market', 'library', 'profile'].includes(tabParam)) {
+        setActiveTab(tabParam);
+      }
+    } catch {
+      /* ignore */
+    }
+
+    // Native PWA Install Prompt listener
+    const handleInstallPrompt = (e) => {
+      e.preventDefault();
+      setDeferredInstallPrompt(e);
+    };
+    window.addEventListener('beforeinstallprompt', handleInstallPrompt);
+
+    return () => {
+      active = false;
+      window.removeEventListener('beforeinstallprompt', handleInstallPrompt);
+    };
+  }, []);
+
+  // Zero-Lost-Payment Recovery: auto-verify Paystack MoMo payments if browser reloaded mid-PIN approval
+  useEffect(() => {
+    if (!user) return undefined;
+    let active = true;
+
+    const params = new URLSearchParams(window.location.search);
+    const urlRef = (params.get('reference') || params.get('trxref') || '').trim();
+    const pending = peekPendingPaymentRecovery();
+    const refToVerify = urlRef || pending?.reference || '';
+
+    if (!refToVerify) return undefined;
+
+    if (urlRef) {
+      params.delete('reference');
+      params.delete('trxref');
+      const nextSearch = params.toString();
+      window.history.replaceState(
+        {},
+        '',
+        `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
+      );
+    }
+
+    const mode = pending?.mode || (refToVerify.startsWith('LPMKT_') ? 'marketplace' : 'credits');
+    verifyPaystackPaymentServer({
+      reference: refToVerify,
+      mode,
+      planId: pending?.planId || '',
+      listingId: pending?.listingId || '',
+    })
+      .then(async (res) => {
+        if (!active || !res?.verified) return;
+        clearPendingPaymentRecovery();
+        const refreshed = await loadTeacherCloudState(user, { profile, credits, hasPaid });
+        if (refreshed) {
+          setCredits(refreshed.credits);
+          setHasPaid(refreshed.hasPaid);
+          setMyTransactions(refreshed.transactions || []);
+          if (refreshed.library?.length) setLibrary(refreshed.library);
+        }
+        if (mode === 'marketplace') {
+          setActiveTab('market');
+          showToast('MoMo payment confirmed! Your purchased resource is unlocked.');
+        } else {
+          showToast('MoMo payment confirmed! Credits have been synced to your account.');
+        }
+      })
+      .catch(() => {
+        if (urlRef) clearPendingPaymentRecovery();
+      });
+
     return () => {
       active = false;
     };
-  }, []);
+  }, [user?.id]);
 
   // Load connected School Staffroom colleagues whenever user or schoolCode updates
   useEffect(() => {
@@ -717,11 +828,13 @@ export default function App() {
 
   if (legalRoute) {
     return (
-      <LegalPage
-        type={legalRoute}
-        onBack={exitAdminRoute}
-        onSwitch={(kind) => openLegalRoute(kind)}
-      />
+      <Suspense fallback={<div className="lp-desk-surface min-h-screen p-6"><SectionLoadingSkeleton /></div>}>
+        <LegalPage
+          type={legalRoute}
+          onBack={exitAdminRoute}
+          onSwitch={(kind) => openLegalRoute(kind)}
+        />
+      </Suspense>
     );
   }
 
@@ -772,34 +885,37 @@ export default function App() {
 
   if (isAdminRoute) {
     return (
-      <>
+      <Suspense fallback={<div className="lp-desk-surface min-h-screen p-6"><SectionLoadingSkeleton /></div>}>
         <AdminDashboard
           user={user}
           isAdmin={isAdmin}
           onOpenAuth={() => setAuthOpen(true)}
           onExitAdmin={exitAdminRoute}
         />
-        <AuthModal
-          isOpen={authOpen}
-          onClose={() => setAuthOpen(false)}
-          user={user}
-          profile={profile}
-          credits={credits}
-          referralCode={referralCode}
-          referralCount={referralCount}
-          isAdmin={isAdmin}
-          onOpenAdmin={openAdminRoute}
-          onOpenProfile={() => {
-          setActiveDoc(null);
-          setActiveTab('profile');
-        }}
-          onOpenPricing={() => setPricingOpen(true)}
-          onSignedOut={() => {
-            setUser(null);
-            setIsAdmin(false);
-          }}
-        />
-      </>
+        {authOpen && (
+          <AuthModal
+            isOpen={authOpen}
+            onClose={() => setAuthOpen(false)}
+            user={user}
+            profile={profile}
+            credits={credits}
+            referralCode={referralCode}
+            referralCount={referralCount}
+            isAdmin={isAdmin}
+            onOpenAdmin={openAdminRoute}
+            onOpenProfile={() => {
+              exitAdminRoute();
+              setActiveDoc(null);
+              setActiveTab('profile');
+            }}
+            onOpenPricing={() => setPricingOpen(true)}
+            onSignedOut={() => {
+              setUser(null);
+              setIsAdmin(false);
+            }}
+          />
+        )}
+      </Suspense>
     );
   }
 
@@ -872,8 +988,31 @@ export default function App() {
             })}
           </nav>
 
-          {/* Right Desk Actions: Theme Toggle + Account + Credits */}
+          {/* Right Desk Actions: Install PWA + Theme Toggle + Account + Credits */}
           <div className="flex items-center gap-1.5 sm:gap-2">
+            {deferredInstallPrompt && (
+              <button
+                type="button"
+                onClick={async () => {
+                  try {
+                    deferredInstallPrompt.prompt();
+                    const choice = await deferredInstallPrompt.userChoice;
+                    if (choice?.outcome === 'accepted') {
+                      showToast('LearningPad GH installed on your home screen!');
+                    }
+                    setDeferredInstallPrompt(null);
+                  } catch {
+                    setDeferredInstallPrompt(null);
+                  }
+                }}
+                title="Install LearningPad GH App"
+                className="inline-flex items-center gap-1 rounded-xl border border-amber-500/40 bg-amber-500/15 px-2.5 py-1.5 text-[11px] font-bold text-amber-700 transition hover:bg-amber-500/25 dark:text-amber-300"
+              >
+                <Download className="h-3.5 w-3.5" />
+                <span className="hidden sm:inline">Install App</span>
+              </button>
+            )}
+
             <motion.button
               whileTap={{ scale: 0.92 }}
               type="button"
@@ -960,14 +1099,16 @@ export default function App() {
         </AnimatePresence>
 
         {activeDoc ? (
-          <DocumentPreview
-            documentData={activeDoc}
-            isFreeUser={!hasPaid}
-            onBack={() => setActiveDoc(null)}
-            onUpgradeClick={() => setPricingOpen(true)}
-            onDocumentChange={handleDocumentChange}
-            onSellDocument={handleSellDocument}
-          />
+          <Suspense fallback={<SectionLoadingSkeleton />}>
+            <DocumentPreview
+              documentData={activeDoc}
+              isFreeUser={!hasPaid}
+              onBack={() => setActiveDoc(null)}
+              onUpgradeClick={() => setPricingOpen(true)}
+              onDocumentChange={handleDocumentChange}
+              onSellDocument={handleSellDocument}
+            />
+          </Suspense>
         ) : (
           <div className="space-y-6">
             {/* Sleek Deep-Emerald Geometric Hero Card (Hidden on Library/Market/Profile for crisp app screens!) */}
@@ -1080,6 +1221,7 @@ export default function App() {
 
             {/* DEDICATED FULL TEACHER PROFILE & SCHOOL STATIONERY PAGE */}
             {activeTab === 'profile' ? (
+              <Suspense fallback={<SectionLoadingSkeleton />}>
               <TeacherProfilePage
                 profile={profile}
                 user={user}
@@ -1151,7 +1293,9 @@ export default function App() {
                   showToast('Signed out of your LearningPad account.');
                 }}
               />
+              </Suspense>
             ) : activeTab === 'market' ? (
+              <Suspense fallback={<SectionLoadingSkeleton />}>
               <MarketplacePage
                 user={user}
                 profile={profile}
@@ -1190,6 +1334,7 @@ export default function App() {
                 }}
                 onToast={showToast}
               />
+              </Suspense>
             ) : activeTab === 'library' ? (
               <section className="lp-panel rounded-2xl p-5 sm:p-7">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--lp-border)] pb-4">
@@ -1287,7 +1432,10 @@ export default function App() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => downloadDocumentAsDocx(doc, !hasPaid)}
+                              onClick={async () => {
+                                const { downloadDocumentAsDocx } = await import('./lib/docxExporter');
+                                await downloadDocumentAsDocx(doc, !hasPaid);
+                              }}
                               className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-800"
                             >
                               <Download className="h-3.5 w-3.5 text-amber-300" />
@@ -2475,53 +2623,62 @@ export default function App() {
         </nav>
       )}
 
-      {/* Modals */}
-      <PricingModal
-        isOpen={pricingOpen}
-        onClose={() => setPricingOpen(false)}
-        teacherEmail={user?.email || profile.email}
-        credits={credits}
-        referralCode={referralCode}
-        referralCount={referralCount}
-        isSignedIn={Boolean(user)}
-        onOpenAuth={() => setAuthOpen(true)}
-        onPaymentSuccess={handlePaymentSuccess}
-      />
+      {/* Lazy-Loaded Modals */}
+      <Suspense fallback={null}>
+        {pricingOpen && (
+          <PricingModal
+            isOpen={pricingOpen}
+            onClose={() => setPricingOpen(false)}
+            teacherEmail={user?.email || profile.email}
+            userId={user?.id || ''}
+            credits={credits}
+            referralCode={referralCode}
+            referralCount={referralCount}
+            isSignedIn={Boolean(user)}
+            onOpenAuth={() => setAuthOpen(true)}
+            onPaymentSuccess={handlePaymentSuccess}
+          />
+        )}
 
-      <TeacherProfileModal
-        isOpen={profileOpen}
-        onClose={() => setProfileOpen(false)}
-        profile={profile}
-        onSave={(updated) => {
-          setProfile(updated);
-          if (user) saveTeacherProfileCloud(user, updated);
-          showToast('School & Teacher profile updated.');
-        }}
-      />
+        {profileOpen && (
+          <TeacherProfileModal
+            isOpen={profileOpen}
+            onClose={() => setProfileOpen(false)}
+            profile={profile}
+            onSave={(updated) => {
+              setProfile(updated);
+              if (user) saveTeacherProfileCloud(user, updated);
+              showToast('School & Teacher profile updated.');
+            }}
+          />
+        )}
 
-      <AuthModal
-        isOpen={authOpen}
-        onClose={() => setAuthOpen(false)}
-        user={user}
-        profile={profile}
-        credits={credits}
-        referralCode={referralCode}
-        referralCount={referralCount}
-        isAdmin={isAdmin}
-        onOpenAdmin={openAdminRoute}
-        onOpenProfile={() => {
-          setActiveDoc(null);
-          setActiveTab('profile');
-        }}
-        onOpenPricing={() => setPricingOpen(true)}
-        onSignedOut={() => {
-          setUser(null);
-          setIsAdmin(false);
-          setReferralCode('');
-          setReferralCount(0);
-          showToast('Signed out of your LearningPad account.');
-        }}
-      />
+        {authOpen && (
+          <AuthModal
+            isOpen={authOpen}
+            onClose={() => setAuthOpen(false)}
+            user={user}
+            profile={profile}
+            credits={credits}
+            referralCode={referralCode}
+            referralCount={referralCount}
+            isAdmin={isAdmin}
+            onOpenAdmin={openAdminRoute}
+            onOpenProfile={() => {
+              setActiveDoc(null);
+              setActiveTab('profile');
+            }}
+            onOpenPricing={() => setPricingOpen(true)}
+            onSignedOut={() => {
+              setUser(null);
+              setIsAdmin(false);
+              setReferralCode('');
+              setReferralCount(0);
+              showToast('Signed out of your LearningPad account.');
+            }}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

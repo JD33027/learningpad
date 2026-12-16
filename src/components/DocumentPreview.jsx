@@ -12,7 +12,6 @@ import {
   SlidersHorizontal,
   Store,
 } from 'lucide-react';
-import { downloadDocumentAsDocx } from '../lib/docxExporter';
 import { refineDocument } from '../lib/generatorEngine';
 import DiagramRenderer from './DiagramRenderer';
 
@@ -105,6 +104,7 @@ export default function DocumentPreview({
   const handleDownloadWord = async () => {
     setDownloading(true);
     try {
+      const { downloadDocumentAsDocx } = await import('../lib/docxExporter');
       await downloadDocumentAsDocx(documentData, isFreeUser);
       setDownloadedRecently(true);
       setTimeout(() => setDownloadedRecently(false), 2600);

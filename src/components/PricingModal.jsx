@@ -2,7 +2,11 @@ import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { X, Check, Smartphone, ShieldCheck, Share2, Copy } from 'lucide-react';
 import { PRICING_PLANS } from '../data/ghanaCurriculum';
-import { verifyPaystackPaymentServer } from '../lib/marketplaceSync';
+import {
+  verifyPaystackPaymentServer,
+  savePendingPaymentRecovery,
+  clearPendingPaymentRecovery,
+} from '../lib/marketplaceSync';
 
 const PAYSTACK_PUBLIC_KEY =
   import.meta.env.VITE_PAYSTACK_PUBLIC_KEY ||
@@ -12,6 +16,7 @@ export default function PricingModal({
   isOpen,
   onClose,
   teacherEmail,
+  userId = '',
   credits,
   referralCode,
   referralCount = 0,
@@ -39,7 +44,11 @@ export default function PricingModal({
       return;
     }
 
+    const refCode = `LP-${plan.id}-${Date.now()}`;
     setProcessingPlanId(plan.id);
+    if (isSignedIn) {
+      savePendingPaymentRecovery({ mode: 'credits', planId: plan.id, reference: refCode });
+    }
     try {
       const handler = window.PaystackPop.setup({
         key: PAYSTACK_PUBLIC_KEY,
@@ -47,15 +56,18 @@ export default function PricingModal({
         amount: plan.priceGHS * 100,
         currency: 'GHS',
         channels: ['mobile_money', 'card'],
-        ref: `LP-${plan.id}-${Date.now()}`,
+        ref: refCode,
         metadata: {
+          mode: 'credits',
+          plan_id: plan.id,
+          user_id: userId || '',
           custom_fields: [
             { display_name: 'Plan Name', variable_name: 'plan_name', value: plan.name },
             { display_name: 'Document Credits', variable_name: 'credits', value: String(plan.credits) },
           ],
         },
         callback: function (response) {
-          const ref = response.reference;
+          const ref = response.reference || refCode;
           (async () => {
             if (isSignedIn) {
               try {
@@ -64,6 +76,7 @@ export default function PricingModal({
                   mode: 'credits',
                   planId: plan.id,
                 });
+                clearPendingPaymentRecovery();
                 setProcessingPlanId(null);
                 onPaymentSuccess({
                   plan,

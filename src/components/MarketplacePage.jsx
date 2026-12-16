@@ -19,6 +19,8 @@ import {
   ShoppingBag,
   Plus,
   BookOpen,
+  Share2,
+  Copy,
 } from 'lucide-react';
 import { EDUCATION_LEVELS, SUBJECTS_BY_LEVEL } from '../data/ghanaCurriculum';
 import {
@@ -31,6 +33,8 @@ import {
   openUnlockedListingAsset,
   rateMarketplaceListing,
   deleteOwnListing,
+  savePendingPaymentRecovery,
+  clearPendingPaymentRecovery,
 } from '../lib/marketplaceSync';
 import SellerPayoutCard from './SellerPayoutCard';
 
@@ -370,8 +374,13 @@ export default function MarketplacePage({
         return;
       }
 
+      savePendingPaymentRecovery({
+        mode: 'marketplace',
+        listingId: listing.id,
+        reference: init.reference,
+      });
+
       if (!window.PaystackPop) {
-        // Fallback to Paystack hosted checkout page if inline script didn't load
         if (init.authorization_url) {
           window.location.href = init.authorization_url;
           return;
@@ -392,6 +401,7 @@ export default function MarketplacePage({
         metadata: {
           mode: 'marketplace',
           listing_id: listing.id,
+          buyer_user_id: user.id,
         },
         callback: function (response) {
           (async () => {
@@ -401,6 +411,7 @@ export default function MarketplacePage({
                 mode: 'marketplace',
                 listingId: listing.id,
               });
+              clearPendingPaymentRecovery();
               await loadMarketData();
               onRefreshLibrary?.();
               setPreviewListing(null);
@@ -471,6 +482,22 @@ export default function MarketplacePage({
       onToast?.('Thank you! Your verified review has been saved.');
     } catch (err) {
       onToast?.(err?.message || 'Could not submit rating.');
+    }
+  };
+
+  const shareListingWhatsApp = (item) => {
+    const shareUrl = `${window.location.origin}/?listing=${item.id}`;
+    const msg = `Check out "${item.title}" (${item.class_name} · ${item.subject}) for GHS ${Number(item.price_ghs).toFixed(0)} on LearningPad GH Staffroom Market — preview free & unlock via MoMo: ${shareUrl}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const copyListingLink = async (item) => {
+    const shareUrl = `${window.location.origin}/?listing=${item.id}`;
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      onToast?.('Direct listing link copied! Share it in any teacher WhatsApp group.');
+    } catch {
+      onToast?.(shareUrl);
     }
   };
 
@@ -639,9 +666,21 @@ export default function MarketplacePage({
           </div>
 
           {loading ? (
-            <div className="lp-panel flex items-center justify-center gap-2 rounded-2xl py-16 text-xs text-[var(--lp-muted)]">
-              <Loader2 className="h-4 w-4 animate-spin text-emerald-600" />
-              <span>Loading Ghana Staffroom Market...</span>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+              {[0, 1, 2].map((sk) => (
+                <div
+                  key={sk}
+                  className="lp-panel animate-pulse space-y-3 rounded-2xl p-4"
+                >
+                  <div className="flex justify-between">
+                    <div className="h-5 w-24 rounded-md bg-[var(--lp-subtle)]" />
+                    <div className="h-5 w-14 rounded-md bg-[var(--lp-subtle)]" />
+                  </div>
+                  <div className="h-4 w-5/6 rounded bg-[var(--lp-subtle)]" />
+                  <div className="h-3 w-1/2 rounded bg-[var(--lp-subtle)]" />
+                  <div className="h-10 w-full rounded-xl bg-[var(--lp-subtle)]" />
+                </div>
+              ))}
             </div>
           ) : approvedListings.length === 0 ? (
             <div className="lp-panel rounded-2xl p-8 text-center">
@@ -986,19 +1025,42 @@ export default function MarketplacePage({
                           You earn GHS {(Number(item.price_ghs) * 0.8).toFixed(2)} · {item.sales_count || 0} sold
                         </p>
                       </div>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          await deleteOwnListing(item.id);
-                          await loadMarketData();
-                          onMarketUpdated?.();
-                          onToast?.('Listing removed.');
-                        }}
-                        className="shrink-0 rounded-lg border border-[var(--lp-border)] p-2 text-[var(--lp-muted)] hover:border-red-500 hover:text-red-500"
-                        title="Delete listing"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-1.5">
+                        {item.status === 'approved' && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => shareListingWhatsApp(item)}
+                              className="inline-flex items-center gap-1 rounded-lg bg-emerald-700 px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-emerald-600"
+                              title="Share direct buy link on WhatsApp"
+                            >
+                              <Share2 className="h-3 w-3" />
+                              <span className="hidden sm:inline">WhatsApp</span>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => copyListingLink(item)}
+                              className="rounded-lg border border-[var(--lp-border)] p-1.5 text-[var(--lp-muted)] hover:border-emerald-600 hover:text-[var(--lp-text)]"
+                              title="Copy direct product link"
+                            >
+                              <Copy className="h-3.5 w-3.5" />
+                            </button>
+                          </>
+                        )}
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            await deleteOwnListing(item.id);
+                            await loadMarketData();
+                            onMarketUpdated?.();
+                            onToast?.('Listing removed.');
+                          }}
+                          className="shrink-0 rounded-lg border border-[var(--lp-border)] p-1.5 text-[var(--lp-muted)] hover:border-red-500 hover:text-red-500"
+                          title="Delete listing"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
                   ))}
                 </div>
@@ -1176,11 +1238,22 @@ export default function MarketplacePage({
               )}
 
               <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-[var(--lp-border)] pt-4">
-                <div>
-                  <p className="text-[11px] text-[var(--lp-muted)]">One-time MoMo / Card unlock</p>
-                  <p className="lp-display text-2xl text-[var(--lp-text)]">
-                    GHS {Number(previewListing.price_ghs).toFixed(2)}
-                  </p>
+                <div className="flex items-center gap-3">
+                  <div>
+                    <p className="text-[11px] text-[var(--lp-muted)]">One-time MoMo / Card unlock</p>
+                    <p className="lp-display text-2xl text-[var(--lp-text)]">
+                      GHS {Number(previewListing.price_ghs).toFixed(2)}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => shareListingWhatsApp(previewListing)}
+                    title="Share this resource on WhatsApp"
+                    className="inline-flex items-center gap-1 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-3 py-2 text-xs font-bold text-[var(--lp-text)] hover:border-emerald-600"
+                  >
+                    <Share2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <span className="hidden sm:inline">Share</span>
+                  </button>
                 </div>
 
                 <button
