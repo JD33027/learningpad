@@ -39,6 +39,7 @@ import {
   generateDocument,
   parseTeacherPrompt,
   buildSampleDocument,
+  DOK_PROFILES,
 } from './lib/generatorEngine';
 import { supabase, isSupabaseConfigured } from './lib/supabase';
 import {
@@ -60,6 +61,10 @@ import {
 import LivePaperBlueprint from './components/LivePaperBlueprint';
 import SchoolsDirectorySection from './components/SchoolsDirectorySection';
 import MarketShowcaseStrip from './components/MarketShowcaseStrip';
+import {
+  LessonCustomizerWizard,
+  ExamCustomizerWizard,
+} from './components/StudioCustomizerWizard';
 import {
   fetchMarketplaceListings,
   fetchSingleMarketplaceListing,
@@ -203,12 +208,13 @@ export default function App() {
 
   const [quickPrompt, setQuickPrompt] = useState('');
   const [showLessonDetails, setShowLessonDetails] = useState(false);
+  const [showExamDetails, setShowExamDetails] = useState(false);
   const [isGenerating, setIsGenerating] = useState(false);
   const [activeDoc, setActiveDoc] = useState(null);
   const [pendingSellDoc, setPendingSellDoc] = useState(null);
   const [toast, setToast] = useState('');
 
-  // Lesson Plan Form State
+  // Lesson Plan Form State (supports all 4 official GES/NaCCA structures + optional custom overrides)
   const [lessonForm, setLessonForm] = useState(() => ({
     levelKey: profile.defaultLevel || 'jhs',
     className: profile.defaultClass || 'Basic 7 (JHS 1)',
@@ -217,13 +223,25 @@ export default function App() {
     subStrand: 'Materials, Elements, Compounds & Mixtures',
     codeSuffix: '1.1.1',
     topic: 'Separation of Mixtures (Filtration, Distillation & Evaporation)',
-    term: 'Term 1',
+    term: (profile.defaultLevel || 'jhs') === 'shs' ? 'Semester 1' : 'Term 1',
     weekNumber: 'Week 3',
     weekEnding: nextFridayDate(),
     daysPerWeek: 5,
     duration: '60 mins',
+    lessonDurations: [80, 80, 60, 60, 60],
     competencies: [CORE_COMPETENCIES[0], CORE_COMPETENCIES[1], CORE_COMPETENCIES[3]],
     tlrs: '',
+    customContentStandard: '',
+    customLearningOutcome: '',
+    customIndicator: '',
+    customEssentialQuestion: '',
+    customKeywords: '',
+    pedagogicalStrategies: [],
+    differentiationFocus: '',
+    kgTheme: '',
+    kgSubTheme: '',
+    fourRsFocus: '',
+    learningCentres: [],
   }));
 
   // Scheme of Learning Form State
@@ -237,16 +255,20 @@ export default function App() {
     weeksCount: 12,
   }));
 
-  // Exam Paper Form State
+  // Exam Paper Form State (with Official NaCCA DoK 1–4 Cognitive Profile & Blueprint)
   const [examForm, setExamForm] = useState(() => ({
     levelKey: profile.defaultLevel || 'jhs',
     className: profile.defaultClass || 'Basic 7 (JHS 1)',
     subject: 'Integrated Science',
     term: 'End of Term 1 Examination',
+    academicYear: profile.academicYear || '2026 / 2027',
     topics:
       'Living and Non-Living Things, Separation of Mixtures, Crop Production, Simple Electric Circuits',
     mcqCount: 10,
     theoryCount: 4,
+    dokProfile: 'balanced',
+    includeTos: true,
+    customInstructions: '',
     duration: '1 Hour 45 Minutes',
   }));
 
@@ -539,6 +561,11 @@ export default function App() {
       levelKey: newLevelKey,
       className: lvl.classes[0],
       subject: firstSubject,
+      ...(prev.daysPerWeek !== undefined
+        ? {
+            term: newLevelKey === 'shs' ? 'Semester 1' : prev.term?.startsWith('Semester') ? 'Term 1' : prev.term,
+          }
+        : {}),
       ...(firstPreset && prev.strand !== undefined
         ? {
             strand: firstPreset.strand,
@@ -1526,7 +1553,13 @@ export default function App() {
                             1 · Level &amp; Class
                           </label>
                           <span className="font-mono-code text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                            {currentLessonLevel.key === 'shs' ? 'SHS Planner' : 'GES 3-Phase'}
+                            {currentLessonLevel.key === 'shs'
+                              ? 'SHS 2024+ Planner'
+                              : currentLessonLevel.key === 'kg'
+                                ? 'KG Play-Based'
+                                : currentLessonLevel.key === 'primary'
+                                  ? 'Primary SBC'
+                                  : 'JHS CCP'}
                           </span>
                         </div>
 
@@ -1693,188 +1726,14 @@ export default function App() {
                         />
                       </div>
 
-                      {/* Collapsible Schedule & Details Accordion */}
-                      <div className="rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)]">
-                        <button
-                          type="button"
-                          onClick={() => setShowLessonDetails((prev) => !prev)}
-                          className="flex w-full items-center justify-between px-3 py-2.5 text-left text-xs font-semibold text-[var(--lp-text)]"
-                        >
-                          <span className="inline-flex items-center gap-1.5">
-                            <SlidersHorizontal className="h-3.5 w-3.5 text-amber-500" />
-                            <span>
-                              {lessonForm.term} · {lessonForm.weekNumber} · {lessonForm.daysPerWeek} Days
-                            </span>
-                          </span>
-                          <span className="inline-flex items-center gap-1 text-[11px] text-[var(--lp-muted)]">
-                            <span>{showLessonDetails ? 'Hide' : 'Customize'}</span>
-                            {showLessonDetails ? (
-                              <ChevronUp className="h-3.5 w-3.5" />
-                            ) : (
-                              <ChevronDown className="h-3.5 w-3.5" />
-                            )}
-                          </span>
-                        </button>
-
-                        <AnimatePresence initial={false}>
-                          {showLessonDetails && (
-                            <motion.div
-                              key="lesson-details"
-                              initial={{ height: 0, opacity: 0 }}
-                              animate={{ height: 'auto', opacity: 1 }}
-                              exit={{ height: 0, opacity: 0 }}
-                              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-                              className="overflow-hidden"
-                            >
-                              <div className="space-y-3 border-t border-[var(--lp-border)] p-3 text-xs">
-                            <div className="grid grid-cols-2 gap-2.5">
-                              <div>
-                                <label className="block font-semibold text-[var(--lp-muted)]">Strand</label>
-                                <input
-                                  type="text"
-                                  value={lessonForm.strand}
-                                  onChange={(e) =>
-                                    setLessonForm({ ...lessonForm, strand: e.target.value })
-                                  }
-                                  className="lp-input mt-1 w-full rounded-md px-2.5 py-1.5 text-xs"
-                                />
-                              </div>
-                              <div>
-                                <label className="block font-semibold text-[var(--lp-muted)]">Sub-Strand</label>
-                                <input
-                                  type="text"
-                                  value={lessonForm.subStrand}
-                                  onChange={(e) =>
-                                    setLessonForm({ ...lessonForm, subStrand: e.target.value })
-                                  }
-                                  className="lp-input mt-1 w-full rounded-md px-2.5 py-1.5 text-xs"
-                                />
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-3 gap-2">
-                              <div>
-                                <label className="block font-semibold text-[var(--lp-muted)]">Term</label>
-                                <select
-                                  value={lessonForm.term}
-                                  onChange={(e) =>
-                                    setLessonForm({ ...lessonForm, term: e.target.value })
-                                  }
-                                  className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs"
-                                >
-                                  <option>Term 1</option>
-                                  <option>Term 2</option>
-                                  <option>Term 3</option>
-                                  <option>Semester 1</option>
-                                  <option>Semester 2</option>
-                                </select>
-                              </div>
-                              <div>
-                                <label className="block font-semibold text-[var(--lp-muted)]">Week</label>
-                                <select
-                                  value={lessonForm.weekNumber}
-                                  onChange={(e) =>
-                                    setLessonForm({ ...lessonForm, weekNumber: e.target.value })
-                                  }
-                                  className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs"
-                                >
-                                  {Array.from({ length: 14 }, (_, i) => `Week ${i + 1}`).map((w) => (
-                                    <option key={w}>{w}</option>
-                                  ))}
-                                </select>
-                              </div>
-                              <div>
-                                <label className="block font-semibold text-[var(--lp-muted)]">Days</label>
-                                <select
-                                  value={lessonForm.daysPerWeek}
-                                  onChange={(e) =>
-                                    setLessonForm({
-                                      ...lessonForm,
-                                      daysPerWeek: Number(e.target.value),
-                                    })
-                                  }
-                                  className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs"
-                                >
-                                  <option value={5}>5 Days</option>
-                                  <option value={4}>4 Days</option>
-                                  <option value={3}>3 Days</option>
-                                  <option value={2}>2 Days</option>
-                                  <option value={1}>1 Day</option>
-                                </select>
-                              </div>
-                            </div>
-
-                            <div className="grid grid-cols-2 gap-2">
-                              <div>
-                                <label className="block font-semibold text-[var(--lp-muted)]">Week Ending</label>
-                                <input
-                                  type="date"
-                                  value={lessonForm.weekEnding}
-                                  onChange={(e) =>
-                                    setLessonForm({ ...lessonForm, weekEnding: e.target.value })
-                                  }
-                                  className="lp-input mt-1 w-full rounded-md px-2 py-1.5 text-xs"
-                                />
-                              </div>
-                              <div>
-                                <label className="block font-semibold text-[var(--lp-muted)]">Duration</label>
-                                <input
-                                  type="text"
-                                  value={lessonForm.duration}
-                                  onChange={(e) =>
-                                    setLessonForm({ ...lessonForm, duration: e.target.value })
-                                  }
-                                  className="lp-input mt-1 w-full rounded-md px-2.5 py-1.5 text-xs"
-                                />
-                              </div>
-                            </div>
-
-                            <div>
-                              <label className="block font-semibold text-[var(--lp-muted)]">
-                                Core Competencies
-                              </label>
-                              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                                {CORE_COMPETENCIES.map((comp) => {
-                                  const active = lessonForm.competencies.includes(comp);
-                                  const code = comp.match(/\(([^)]+)\)/)?.[1] || comp;
-                                  return (
-                                    <button
-                                      key={comp}
-                                      type="button"
-                                      onClick={() => toggleCompetency(comp)}
-                                      title={comp}
-                                      className={`rounded border px-2 py-0.5 text-[11px] font-bold transition ${
-                                        active
-                                          ? 'border-emerald-600 bg-emerald-500/15 text-emerald-800 dark:text-emerald-300'
-                                          : 'border-[var(--lp-border)] bg-[var(--lp-bg)] text-[var(--lp-muted)] hover:text-[var(--lp-text)]'
-                                      }`}
-                                    >
-                                      {code}
-                                    </button>
-                                  );
-                                })}
-                              </div>
-                            </div>
-
-                            <div>
-                              <label className="block font-semibold text-[var(--lp-muted)]">
-                                TLRs (leave blank to auto-match subject)
-                              </label>
-                              <input
-                                type="text"
-                                value={lessonForm.tlrs}
-                                onChange={(e) =>
-                                  setLessonForm({ ...lessonForm, tlrs: e.target.value })
-                                }
-                                placeholder="Auto-selected for this subject & topic"
-                                className="lp-input mt-1 w-full rounded-md px-2.5 py-1.5 text-xs"
-                              />
-                            </div>
-                          </div>
-                            </motion.div>
-                          )}
-                        </AnimatePresence>
-                      </div>
+                      {/* Optional Animated Step-by-Step Customizer Wizard */}
+                      <LessonCustomizerWizard
+                        isOpen={showLessonDetails}
+                        onToggle={() => setShowLessonDetails((prev) => !prev)}
+                        lessonForm={lessonForm}
+                        setLessonForm={setLessonForm}
+                        toggleCompetency={toggleCompetency}
+                      />
 
                       <motion.button
                         whileHover={{ y: -1 }}
@@ -2357,6 +2216,53 @@ export default function App() {
                         </div>
                       </div>
 
+                      {/* 3 · NaCCA Depth of Knowledge (DoK) Cognitive Profile */}
+                      <div>
+                        <div className="flex items-center justify-between">
+                          <label className="text-[11px] font-bold uppercase tracking-[0.12em] text-[var(--lp-muted)]">
+                            3 · Depth of Knowledge (DoK) Mix
+                          </label>
+                          <span className="font-mono-code text-[10px] font-bold text-blue-600 dark:text-blue-400">
+                            NaCCA Standard
+                          </span>
+                        </div>
+                        <div className="mt-1.5 grid grid-cols-3 gap-1 rounded-xl border border-[var(--lp-border)] bg-[var(--lp-subtle)] p-1">
+                          {DOK_PROFILES.map((p) => {
+                            const active = (examForm.dokProfile || 'balanced') === p.key;
+                            return (
+                              <button
+                                key={p.key}
+                                type="button"
+                                onClick={() => setExamForm({ ...examForm, dokProfile: p.key })}
+                                title={p.desc}
+                                className={`relative rounded-lg py-1.5 text-[11px] font-bold transition-colors ${
+                                  active ? 'text-white' : 'text-[var(--lp-muted)] hover:text-[var(--lp-text)]'
+                                }`}
+                              >
+                                {active && (
+                                  <motion.span
+                                    layoutId="examDokProfilePill"
+                                    transition={{ type: 'spring', stiffness: 420, damping: 32 }}
+                                    className="absolute inset-0 rounded-lg bg-blue-700 shadow-xs"
+                                  />
+                                )}
+                                <span className="relative z-10">{p.short}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                        <p className="mt-1 text-[10px] text-[var(--lp-muted)]">
+                          {(DOK_PROFILES.find((p) => p.key === (examForm.dokProfile || 'balanced')) || DOK_PROFILES[0]).desc}
+                        </p>
+                      </div>
+
+                      <ExamCustomizerWizard
+                        isOpen={showExamDetails}
+                        onToggle={() => setShowExamDetails((prev) => !prev)}
+                        examForm={examForm}
+                        setExamForm={setExamForm}
+                      />
+
                       <motion.button
                         whileHover={{ y: -1 }}
                         whileTap={{ scale: 0.98 }}
@@ -2397,14 +2303,21 @@ export default function App() {
                         onClick={() => handleOpenSample('shs1_math')}
                         className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lp-text)]"
                       >
-                        Sample SHS 1 Math
+                        SHS 2 Math (2024+)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenSample('kg1_play')}
+                        className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lp-text)]"
+                      >
+                        KG 1 Play Plan
                       </button>
                       <button
                         type="button"
                         onClick={() => handleOpenSample('b8_exam')}
                         className="rounded-lg border border-[var(--lp-border)] bg-[var(--lp-subtle)] px-2.5 py-1 text-[11px] font-semibold text-[var(--lp-text)]"
                       >
-                        Sample Exam
+                        DoK Exam + Blueprint
                       </button>
                     </div>
                   </div>

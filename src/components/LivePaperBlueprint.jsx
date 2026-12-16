@@ -77,6 +77,8 @@ export default function LivePaperBlueprint({
   }, [isGenerating]);
 
   const isShs = docType === 'lesson_plan' && lessonForm.levelKey === 'shs';
+  const isKg = docType === 'lesson_plan' && lessonForm.levelKey === 'kg';
+  const isPrimary = docType === 'lesson_plan' && lessonForm.levelKey === 'primary';
   const activeClass =
     docType === 'scheme'
       ? schemeForm.className
@@ -134,10 +136,14 @@ export default function LivePaperBlueprint({
               {docType === 'scheme'
                 ? `${schemeForm.weeksCount}-Week Scheme`
                 : docType === 'exam'
-                  ? `${examForm.mcqCount} Obj + ${examForm.theoryCount} Theory`
+                  ? `${examForm.mcqCount} Obj + ${examForm.theoryCount} Theory · DoK`
                   : isShs
                     ? 'NaCCA SHS Planner (2024+)'
-                    : 'GES 3-Phase Matrix'}
+                    : isKg
+                      ? 'KG Play-Based Plan'
+                      : isPrimary
+                        ? 'Primary SBC 3-Phase'
+                        : 'JHS CCP 3-Phase'}
             </motion.span>
           </div>
 
@@ -168,7 +174,9 @@ export default function LivePaperBlueprint({
                   ? examForm.term || 'End of Term Examination'
                   : isShs
                     ? 'SHS Weekly Learning Planner'
-                    : 'Weekly Lesson Plan'}
+                    : isKg
+                      ? 'KG Play-Based Weekly Plan'
+                      : 'Weekly Lesson Plan'}
             </h3>
             <p className={`mt-1 text-xs font-bold ${accent.text}`}>
               {activeSubject || 'Your Subject'} &nbsp;·&nbsp; {activeClass}
@@ -328,11 +336,19 @@ export default function LivePaperBlueprint({
                     Included in this formatted document
                   </p>
                   <div className="mt-2.5 grid gap-2 text-xs text-slate-700 sm:grid-cols-2">
-                    {docType === 'lesson_plan' && !isShs && (
+                    {docType === 'lesson_plan' && isKg && (
+                      <>
+                        <CheckRow color="text-emerald-600" text="Theme, Sub-Theme & 4Rs Integrated Focus" />
+                        <CheckRow color="text-emerald-600" text="4 Learning Centres / Corners Rotation" />
+                        <CheckRow color="text-emerald-600" text="Circle Time Songs, Outdoor Play & Show-and-Tell" />
+                        <CheckRow color="text-emerald-600" text="Blank post-lesson Remarks + Headteacher Vetting" />
+                      </>
+                    )}
+                    {docType === 'lesson_plan' && !isShs && !isKg && (
                       <>
                         <CheckRow
                           color="text-emerald-600"
-                          text={`Mon–${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'][Math.max(0, (lessonForm.daysPerWeek || 5) - 1)]} 3-Phase Matrix (Starter · Main · Plenary)`}
+                          text={`Mon–${['Mon', 'Tue', 'Wed', 'Thu', 'Fri'][Math.max(0, (lessonForm.daysPerWeek || 5) - 1)]} ${isPrimary ? 'Primary SBC' : 'JHS CCP'} 3-Phase Matrix`}
                         />
                         <CheckRow
                           color="text-emerald-600"
@@ -340,7 +356,7 @@ export default function LivePaperBlueprint({
                         />
                         <CheckRow
                           color="text-emerald-600"
-                          text="Worked board examples, GESI & class exercises"
+                          text={isPrimary ? 'Tactile TLRs, board examples & oral checks' : 'Worked examples, GESI & DoK 1–3 class tasks'}
                         />
                         <CheckRow
                           color="text-emerald-600"
@@ -350,10 +366,10 @@ export default function LivePaperBlueprint({
                     )}
                     {docType === 'lesson_plan' && isShs && (
                       <>
-                        <CheckRow color="text-emerald-600" text="Keywords, Essential Questions & Pedagogies" />
-                        <CheckRow color="text-emerald-600" text="Separate Teacher & Learner Activities" />
-                        <CheckRow color="text-emerald-600" text="GESI Differentiation & DoK Assessment Cues" />
-                        <CheckRow color="text-emerald-600" text="HOD / Academic Supervisor Vetting Block" />
+                        <CheckRow color="text-emerald-600" text="Official CS / LO / LI codes & Variable Lesson Durations" />
+                        <CheckRow color="text-emerald-600" text="HP / P / AP Differentiation Matrix (Content · Process · Product)" />
+                        <CheckRow color="text-emerald-600" text="Parallel Teacher vs Learner Activities 1–3 + DoK 1–4 Assessment" />
+                        <CheckRow color="text-emerald-600" text="4 Official Reflection Prompts + HOD Vetting Block" />
                       </>
                     )}
                     {docType === 'scheme' && (
@@ -366,10 +382,10 @@ export default function LivePaperBlueprint({
                     )}
                     {docType === 'exam' && (
                       <>
-                        <CheckRow color="text-blue-600" text="Candidate Name & Index Number official header" />
-                        <CheckRow color="text-blue-600" text="Real WAEC/BECE-style Objectives (A, B, C, D)" />
-                        <CheckRow color="text-blue-600" text="Structured Theory problems with mark breakdowns" />
-                        <CheckRow color="text-blue-600" text="Separate-page Official Marking Scheme" />
+                        <CheckRow color="text-blue-600" text="Clean Student Question Paper + WAEC Vector Diagrams" />
+                        <CheckRow color="text-blue-600" text="DoK 1–4 cognitive alignment on every question" />
+                        <CheckRow color="text-blue-600" text="Separate-page Official Marking Scheme + DoK tags" />
+                        <CheckRow color="text-blue-600" text="Auto-computed NaCCA Table of Specification (Test Blueprint)" />
                       </>
                     )}
                   </div>
@@ -384,18 +400,23 @@ export default function LivePaperBlueprint({
                   <div className="mt-2.5 flex flex-wrap gap-2">
                     {[
                       {
+                        key: 'shs1_math',
+                        label: 'SHS 2 Math Planner (2024+)',
+                        tint: 'hover:border-amber-500 hover:bg-amber-50/70 hover:text-amber-900',
+                      },
+                      {
                         key: 'b7_science',
                         label: 'Basic 7 Science Plan',
                         tint: 'hover:border-emerald-500 hover:bg-emerald-50/70 hover:text-emerald-900',
                       },
                       {
-                        key: 'shs1_math',
-                        label: 'SHS 1 Core Math Planner',
-                        tint: 'hover:border-amber-500 hover:bg-amber-50/70 hover:text-amber-900',
+                        key: 'kg1_play',
+                        label: 'KG 1 Play Plan',
+                        tint: 'hover:border-teal-500 hover:bg-teal-50/70 hover:text-teal-900',
                       },
                       {
                         key: 'b8_exam',
-                        label: 'Basic 8 Exam + Scheme',
+                        label: 'Basic 8 DoK Exam + Blueprint',
                         tint: 'hover:border-blue-500 hover:bg-blue-50/70 hover:text-blue-900',
                       },
                     ].map((s) => (

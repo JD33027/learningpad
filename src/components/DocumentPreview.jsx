@@ -12,8 +12,33 @@ import {
   SlidersHorizontal,
   Store,
 } from 'lucide-react';
-import { refineDocument } from '../lib/generatorEngine';
+import {
+  refineDocument,
+  computeTableOfSpecification,
+  OFFICIAL_SHS_REFLECTION_PROMPTS,
+} from '../lib/generatorEngine';
 import DiagramRenderer from './DiagramRenderer';
+
+const DOK_BADGE_STYLES = {
+  1: 'bg-slate-200 text-slate-800 border-slate-300',
+  2: 'bg-emerald-100 text-emerald-900 border-emerald-300',
+  3: 'bg-amber-100 text-amber-900 border-amber-300',
+  4: 'bg-purple-100 text-purple-900 border-purple-300',
+};
+
+function DokPill({ level }) {
+  const n = Number(level);
+  if (!n || n < 1 || n > 4) return null;
+  return (
+    <span
+      className={`inline-block rounded border px-1.5 py-0.5 font-mono-code text-[10px] font-bold uppercase ${
+        DOK_BADGE_STYLES[n] || DOK_BADGE_STYLES[2]
+      }`}
+    >
+      DoK {n}
+    </span>
+  );
+}
 
 function EditableText({ value, onChange, className = '', multiline = false }) {
   return (
@@ -52,6 +77,11 @@ export default function DocumentPreview({
 
   const { docType, formatType, meta } = documentData;
   const isShs = formatType === 'shs';
+  const isRichShs =
+    isShs &&
+    Array.isArray(documentData.days) &&
+    documentData.days.some((d) => Array.isArray(d.activities) && d.activities.length > 0);
+  const isKg = formatType === 'kg';
 
   const flashNotice = (msg) => {
     setNotice(msg);
@@ -296,10 +326,27 @@ export default function DocumentPreview({
         transition={{ type: 'spring', stiffness: 220, damping: 26, delay: 0.05 }}
         className="lp-paper mx-auto rounded-2xl p-4 sm:p-8"
       >
-        {docType === 'lesson_plan' && (
+        {docType === 'lesson_plan' && isRichShs && (
+          <ShsLearningPlannerSheet
+            doc={documentData}
+            isFreeUser={isFreeUser}
+            onMetaChange={updateMeta}
+            onDayChange={updateDay}
+          />
+        )}
+        {docType === 'lesson_plan' && isKg && (
+          <KgLessonPlanSheet
+            doc={documentData}
+            isFreeUser={isFreeUser}
+            onMetaChange={updateMeta}
+            onDayChange={updateDay}
+          />
+        )}
+        {docType === 'lesson_plan' && !isRichShs && !isKg && (
           <LessonPlanSheet
             doc={documentData}
             isShs={isShs}
+            formatType={formatType}
             isFreeUser={isFreeUser}
             onMetaChange={updateMeta}
             onDayChange={updateDay}
@@ -368,8 +415,15 @@ export default function DocumentPreview({
   );
 }
 
-function LessonPlanSheet({ doc, isShs, isFreeUser, onMetaChange, onDayChange }) {
+function LessonPlanSheet({ doc, isShs, formatType, isFreeUser, onMetaChange, onDayChange }) {
   const m = doc.meta;
+  const subtitle = isShs
+    ? 'Ghana Education Service (GES / NaCCA) — SHS Weekly Learning Planner'
+    : formatType === 'primary'
+      ? 'Ghana Education Service (GES / NaCCA) — Primary Weekly Lesson Plan (SBC)'
+      : formatType === 'jhs'
+        ? 'Ghana Education Service (GES / NaCCA) — JHS Weekly Lesson Plan (CCP)'
+        : 'Ghana Education Service (GES / NaCCA) — Weekly Lesson Plan';
   return (
     <div className="space-y-5 text-[#132620]">
       <div className="border-b-4 border-double border-[#132620] pb-3 text-center">
@@ -386,9 +440,7 @@ function LessonPlanSheet({ doc, isShs, isFreeUser, onMetaChange, onDayChange }) 
           className="text-center text-base font-bold uppercase tracking-[0.1em] sm:text-xl"
         />
         <p className="mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#1C5D4A] sm:text-xs">
-          {isShs
-            ? 'Ghana Education Service (GES / NaCCA) — SHS Weekly Learning Planner'
-            : 'Ghana Education Service (GES / NaCCA) — Weekly Lesson Plan'}
+          {subtitle}
         </p>
       </div>
 
@@ -852,6 +904,573 @@ function LessonPlanSheet({ doc, isShs, isFreeUser, onMetaChange, onDayChange }) 
   );
 }
 
+/**
+ * OFFICIAL 2024+ NaCCA SHS WEEKLY LEARNING PLANNER SHEET
+ * Matches official GES SHS format: Overview + CS/LO/LI + HP/P/AP Differentiation Matrix +
+ * Per-Lesson Full-Width Blocks (Starter -> Parallel Teacher/Learner Activities 1-3 -> DoK 1-4 -> Closure -> 4 Official Reflection Prompts)
+ */
+function ShsLearningPlannerSheet({ doc, isFreeUser, onMetaChange, onDayChange }) {
+  const m = doc.meta || {};
+  const diff = m.differentiation || {};
+  const csList = Array.isArray(m.contentStandards) && m.contentStandards.length
+    ? m.contentStandards
+    : m.contentStandard
+      ? [m.contentStandard]
+      : [];
+  const loList = Array.isArray(m.learningOutcomes) ? m.learningOutcomes : [];
+  const liList = Array.isArray(m.learningIndicators) && m.learningIndicators.length
+    ? m.learningIndicators
+    : m.indicator
+      ? [m.indicator]
+      : [];
+
+  return (
+    <div className="space-y-5 text-[#132620]">
+      {/* Institutional Crest & SHS Title */}
+      <div className="border-b-4 border-double border-[#132620] pb-3 text-center">
+        {m.schoolCrestUrl && (
+          <img
+            src={m.schoolCrestUrl}
+            alt="School Crest"
+            className="mx-auto mb-2 h-14 w-14 object-contain"
+          />
+        )}
+        <EditableText
+          value={m.schoolName}
+          onChange={(v) => onMetaChange('schoolName', v)}
+          className="text-center text-base font-bold uppercase tracking-[0.1em] sm:text-xl"
+        />
+        <p className="mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#1C5D4A] sm:text-xs">
+          Ghana Education Service (GES / NaCCA) — New SHS Weekly Learning Planner (2024+)
+        </p>
+        <p className="mt-1 text-xs font-semibold text-[#4F5B56]">
+          {m.subject} · {m.form || m.className} · {m.term} · {m.weekNumber}
+        </p>
+      </div>
+
+      {/* MOBILE STACKED WEEKLY OVERVIEW */}
+      <div className="no-print space-y-2.5 md:hidden">
+        <div className="grid grid-cols-2 gap-2 text-xs">
+          <div className="rounded-lg border border-[#D9D3C5] bg-[#F8F5EE] p-2.5">
+            <span className="block text-[10px] font-bold uppercase text-[#5A6560]">Teacher &amp; Class</span>
+            <p className="mt-0.5 font-bold">{m.teacherName}</p>
+            <p className="text-[11px] text-[#4F5B56]">{m.className} · {m.classSize} learners</p>
+          </div>
+          <div className="rounded-lg border border-[#D9D3C5] bg-[#F8F5EE] p-2.5">
+            <span className="block text-[10px] font-bold uppercase text-[#5A6560]">Schedule</span>
+            <p className="mt-0.5 font-bold">{m.term} · {m.weekNumber}</p>
+            <p className="text-[11px] text-[#4F5B56]">Ends {m.weekEnding}</p>
+          </div>
+        </div>
+        <div className="rounded-lg border border-[#D9D3C5] bg-white p-3 text-xs space-y-2">
+          <p><strong className="text-[#1C5D4A]">Duration:</strong> {m.duration}</p>
+          <p><strong className="text-[#1C5D4A]">Strand / Sub-Strand:</strong> {m.strand} — {m.subStrand}</p>
+          {csList.length > 0 && (
+            <div className="border-t border-[#EAE5DA] pt-1.5">
+              <span className="text-[10px] font-bold uppercase text-[#5A6560]">Content Standard (CS)</span>
+              {csList.map((c, i) => <p key={i} className="mt-0.5">{c}</p>)}
+            </div>
+          )}
+          {loList.length > 0 && (
+            <div className="border-t border-[#EAE5DA] pt-1.5">
+              <span className="text-[10px] font-bold uppercase text-[#5A6560]">Learning Outcome (LO)</span>
+              {loList.map((l, i) => <p key={i} className="mt-0.5">{l}</p>)}
+            </div>
+          )}
+          {liList.length > 0 && (
+            <div className="border-t border-[#EAE5DA] pt-1.5">
+              <span className="text-[10px] font-bold uppercase text-[#5A6560]">Learning Indicators (LI)</span>
+              <ul className="mt-0.5 list-disc pl-4 space-y-0.5">
+                {liList.map((l, i) => <li key={i}>{l}</li>)}
+              </ul>
+            </div>
+          )}
+          <div className="border-t border-[#EAE5DA] pt-1.5">
+            <span className="text-[10px] font-bold uppercase text-[#5A6560]">Essential Questions</span>
+            <ul className="mt-0.5 list-disc pl-4">
+              {(m.essentialQuestions || []).map((q, i) => <li key={i}>{q}</li>)}
+            </ul>
+          </div>
+          <div className="border-t border-[#EAE5DA] pt-1.5">
+            <span className="text-[10px] font-bold uppercase text-[#5A6560]">Pedagogical Strategies</span>
+            <p className="mt-0.5">{(m.pedagogicalStrategies || []).join(' · ')}</p>
+          </div>
+          <div className="border-t border-[#EAE5DA] pt-1.5">
+            <span className="text-[10px] font-bold uppercase text-[#5A6560]">TLRs</span>
+            <EditableText value={m.tlrs} onChange={(v) => onMetaChange('tlrs', v)} multiline />
+          </div>
+          {Array.isArray(m.keywords) && m.keywords.length > 0 && (
+            <div className="border-t border-[#EAE5DA] pt-1.5">
+              <span className="text-[10px] font-bold uppercase text-[#5A6560]">Keywords</span>
+              <p className="mt-0.5 font-medium text-[#1C5D4A]">{m.keywords.join(', ')}</p>
+            </div>
+          )}
+        </div>
+
+        {/* Mobile HP / P / AP Differentiation Cards */}
+        {(diff.content || diff.process || diff.product) && (
+          <div className="rounded-lg border border-[#B9B3A5] bg-[#F8F5EE] p-3 text-xs space-y-2">
+            <p className="font-bold uppercase tracking-wider text-[#1C5D4A]">
+              Differentiation Matrix (HP · P · AP)
+            </p>
+            {['content', 'process', 'product'].map((dim) =>
+              diff[dim] ? (
+                <div key={dim} className="rounded border border-[#D9D3C5] bg-white p-2 space-y-1">
+                  <p className="text-[10px] font-bold uppercase text-[#132620]">{dim}</p>
+                  <p><strong>HP:</strong> {diff[dim].hp}</p>
+                  <p><strong>P:</strong> {diff[dim].p}</p>
+                  <p><strong>AP:</strong> {diff[dim].ap}</p>
+                </div>
+              ) : null
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* DESKTOP & PRINT OFFICIAL SHS WEEKLY OVERVIEW TABLE */}
+      <div className="hidden md:block print:block">
+        <table className="w-full border-collapse border border-[#3B4A44] text-xs sm:text-[12.5px]">
+          <tbody>
+            <tr>
+              <th className="w-[18%] border border-[#B9B3A5] bg-[#EAF2EE] px-2.5 py-1.5 text-left font-bold">School</th>
+              <td className="w-[32%] border border-[#B9B3A5] px-2 py-1.5">
+                <EditableText value={m.schoolName} onChange={(v) => onMetaChange('schoolName', v)} />
+              </td>
+              <th className="w-[18%] border border-[#B9B3A5] bg-[#EAF2EE] px-2.5 py-1.5 text-left font-bold">District</th>
+              <td className="w-[32%] border border-[#B9B3A5] px-2 py-1.5">
+                <EditableText value={m.district} onChange={(v) => onMetaChange('district', v)} />
+              </td>
+            </tr>
+            <tr>
+              <th className="border border-[#B9B3A5] bg-[#EAF2EE] px-2.5 py-1.5 text-left font-bold">Teacher</th>
+              <td className="border border-[#B9B3A5] px-2 py-1.5">
+                <EditableText value={m.teacherName} onChange={(v) => onMetaChange('teacherName', v)} />
+              </td>
+              <th className="border border-[#B9B3A5] bg-[#EAF2EE] px-2.5 py-1.5 text-left font-bold">Semester / Week</th>
+              <td className="border border-[#B9B3A5] px-2.5 py-1.5 font-semibold">
+                {m.term} · {m.weekNumber} (Ends {m.weekEnding})
+              </td>
+            </tr>
+            <tr>
+              <th className="border border-[#B9B3A5] bg-[#EAF2EE] px-2.5 py-1.5 text-left font-bold">Subject &amp; Form</th>
+              <td className="border border-[#B9B3A5] px-2.5 py-1.5 font-semibold">
+                {m.subject} · {m.className} ({m.classSize} learners)
+              </td>
+              <th className="border border-[#B9B3A5] bg-[#EAF2EE] px-2.5 py-1.5 text-left font-bold">Duration</th>
+              <td className="border border-[#B9B3A5] px-2.5 py-1.5 font-medium">{m.duration}</td>
+            </tr>
+            <tr>
+              <th className="border border-[#B9B3A5] bg-[#F3EFE6] px-2.5 py-1.5 text-left font-bold">Strand</th>
+              <td className="border border-[#B9B3A5] px-2 py-1.5">
+                <EditableText value={m.strand} onChange={(v) => onMetaChange('strand', v)} />
+              </td>
+              <th className="border border-[#B9B3A5] bg-[#F3EFE6] px-2.5 py-1.5 text-left font-bold">Sub-Strand</th>
+              <td className="border border-[#B9B3A5] px-2 py-1.5">
+                <EditableText value={m.subStrand || m.topic} onChange={(v) => onMetaChange('subStrand', v)} />
+              </td>
+            </tr>
+            <tr>
+              <th className="border border-[#B9B3A5] bg-[#F3EFE6] px-2.5 py-1.5 text-left font-bold">Content Standard(s)</th>
+              <td colSpan={3} className="border border-[#B9B3A5] px-2.5 py-1.5">
+                {csList.map((c, i) => <p key={i}>{c}</p>)}
+              </td>
+            </tr>
+            {loList.length > 0 && (
+              <tr>
+                <th className="border border-[#B9B3A5] bg-[#F3EFE6] px-2.5 py-1.5 text-left font-bold">Learning Outcome(s)</th>
+                <td colSpan={3} className="border border-[#B9B3A5] px-2.5 py-1.5">
+                  {loList.map((l, i) => <p key={i}>{l}</p>)}
+                </td>
+              </tr>
+            )}
+            <tr>
+              <th className="border border-[#B9B3A5] bg-[#F3EFE6] px-2.5 py-1.5 text-left font-bold">Learning Indicator(s)</th>
+              <td colSpan={3} className="border border-[#B9B3A5] px-2.5 py-1.5">
+                <ul className="list-disc pl-4 space-y-0.5">
+                  {liList.map((l, i) => <li key={i}>{l}</li>)}
+                </ul>
+              </td>
+            </tr>
+            <tr>
+              <th className="border border-[#B9B3A5] bg-[#F3EFE6] px-2.5 py-1.5 text-left font-bold">Essential Question(s)</th>
+              <td colSpan={3} className="border border-[#B9B3A5] px-2.5 py-1.5">
+                <ul className="list-disc pl-4 space-y-0.5">
+                  {(m.essentialQuestions || []).map((q, i) => <li key={i}>{q}</li>)}
+                </ul>
+              </td>
+            </tr>
+            <tr>
+              <th className="border border-[#B9B3A5] bg-[#F3EFE6] px-2.5 py-1.5 text-left font-bold">Pedagogical Strategies</th>
+              <td colSpan={3} className="border border-[#B9B3A5] px-2.5 py-1.5">
+                {(m.pedagogicalStrategies || []).join(' · ')}
+              </td>
+            </tr>
+            <tr>
+              <th className="border border-[#B9B3A5] bg-[#F3EFE6] px-2.5 py-1.5 text-left font-bold">Teaching &amp; Learning Resources</th>
+              <td colSpan={3} className="border border-[#B9B3A5] px-2 py-1.5">
+                <EditableText value={m.tlrs} onChange={(v) => onMetaChange('tlrs', v)} multiline />
+              </td>
+            </tr>
+            <tr>
+              <th className="border border-[#B9B3A5] bg-[#F3EFE6] px-2.5 py-1.5 text-left font-bold">Keywords</th>
+              <td colSpan={3} className="border border-[#B9B3A5] px-2.5 py-1.5 font-medium text-[#1C5D4A]">
+                {(m.keywords || []).join(', ')}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        {/* Official 3×3 HP / P / AP Differentiation Table */}
+        {(diff.content || diff.process || diff.product) && (
+          <div className="mt-3 lp-avoid-break">
+            <p className="mb-1 text-[11px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+              Differentiation &amp; GESI Matrix (Content · Process · Product)
+            </p>
+            <table className="w-full border-collapse border border-[#3B4A44] text-xs">
+              <thead>
+                <tr className="bg-[#E8E3D8] text-[#132620]">
+                  <th className="w-[13%] border border-[#3B4A44] px-2 py-1.5 text-left font-bold">Dimension</th>
+                  <th className="w-[29%] border border-[#3B4A44] px-2 py-1.5 text-left font-bold">Highly Proficient (HP)</th>
+                  <th className="w-[29%] border border-[#3B4A44] px-2 py-1.5 text-left font-bold">Proficient (P)</th>
+                  <th className="w-[29%] border border-[#3B4A44] px-2 py-1.5 text-left font-bold">Approaching Proficiency (AP)</th>
+                </tr>
+              </thead>
+              <tbody>
+                {['content', 'process', 'product'].map((dim) =>
+                  diff[dim] ? (
+                    <tr key={dim} className="align-top">
+                      <th className="border border-[#B9B3A5] bg-[#F8F5EE] px-2 py-1.5 text-left font-bold capitalize">
+                        {dim}
+                      </th>
+                      <td className="border border-[#B9B3A5] px-2 py-1.5">{diff[dim].hp}</td>
+                      <td className="border border-[#B9B3A5] px-2 py-1.5">{diff[dim].p}</td>
+                      <td className="border border-[#B9B3A5] px-2 py-1.5">{diff[dim].ap}</td>
+                    </tr>
+                  ) : null
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* PER-LESSON FULL-WIDTH BLOCKS (Lesson 1 .. Lesson N) */}
+      <div className="space-y-5">
+        {(doc.days || []).map((lesson, idx) => {
+          const prompts =
+            Array.isArray(lesson.reflectionPrompts) && lesson.reflectionPrompts.length
+              ? lesson.reflectionPrompts
+              : OFFICIAL_SHS_REFLECTION_PROMPTS;
+          return (
+            <section
+              key={idx}
+              className={`${idx > 0 ? 'lp-page-break' : ''} overflow-hidden rounded-xl border border-[#3B4A44] bg-white`}
+            >
+              {/* Lesson Banner */}
+              <div className="flex flex-wrap items-center justify-between gap-2 bg-[#132620] px-3.5 py-2 text-white">
+                <h4 className="text-xs font-bold uppercase tracking-wider sm:text-sm">
+                  Lesson {lesson.lessonNumber || idx + 1}, {lesson.day} ({lesson.durationMinutes || 60} minutes)
+                </h4>
+                {lesson.focus && (
+                  <span className="text-[11px] font-medium text-emerald-200">{lesson.focus}</span>
+                )}
+              </div>
+
+              <div className="divide-y divide-[#D9D3C5] text-xs sm:text-[12.5px]">
+                {/* Lesson Indicators */}
+                {Array.isArray(lesson.learningIndicators) && lesson.learningIndicators.length > 0 && (
+                  <div className="bg-[#F8F5EE] px-3.5 py-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+                      Learning Indicator(s)
+                    </span>
+                    <ul className="mt-0.5 list-disc pl-4">
+                      {lesson.learningIndicators.map((li, i) => <li key={i}>{li}</li>)}
+                    </ul>
+                  </div>
+                )}
+
+                {/* Starter */}
+                <div className="px-3.5 py-2.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+                    Starter
+                  </span>
+                  <EditableText
+                    value={lesson.phase1Starter}
+                    onChange={(v) => onDayChange(idx, 'phase1Starter', v)}
+                    className="mt-0.5 leading-relaxed"
+                    multiline
+                  />
+                </div>
+
+                {/* Parallel Teacher Activities vs Learner Activities (Activities 1-3) */}
+                <div className="p-3 sm:p-3.5">
+                  <div className="hidden grid-cols-2 border border-[#3B4A44] bg-[#E8E3D8] text-[11px] font-bold uppercase tracking-wider text-[#132620] md:grid print:grid">
+                    <div className="border-r border-[#3B4A44] px-3 py-1.5">Teacher Activities</div>
+                    <div className="px-3 py-1.5">Learner Activities</div>
+                  </div>
+                  <div className="space-y-2.5 md:space-y-0 print:space-y-0">
+                    {(lesson.activities || []).map((act, ai) => (
+                      <div
+                        key={ai}
+                        className="lp-avoid-break rounded-lg border border-[#B9B3A5] md:rounded-none md:border-t-0 print:rounded-none print:border-t-0"
+                      >
+                        <div className="border-b border-[#D9D3C5] bg-[#EAF2EE] px-3 py-1.5 text-[11px] font-bold text-[#132620]">
+                          Activity {ai + 1} ({act.minutes || 15} minutes)
+                          {act.title ? ` — ${act.title}` : ''}
+                        </div>
+                        <div className="grid divide-y divide-[#EAE5DA] md:grid-cols-2 md:divide-x md:divide-y-0 print:grid-cols-2 print:divide-x print:divide-y-0">
+                          <div className="p-2.5">
+                            <span className="mb-1 block text-[10px] font-bold uppercase text-[#1C5D4A] md:hidden print:hidden">
+                              Teacher Activities
+                            </span>
+                            <div className="space-y-1 leading-relaxed">
+                              {(act.teacherSteps || []).map((st, si) => (
+                                <p key={si}>{st}</p>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="p-2.5">
+                            <span className="mb-1 block text-[10px] font-bold uppercase text-[#5A6560] md:hidden print:hidden">
+                              Learner Activities
+                            </span>
+                            <div className="space-y-1 leading-relaxed text-[#2F3E38]">
+                              {(act.learnerSteps || []).map((st, si) => (
+                                <p key={si}>{st}</p>
+                              ))}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Assessment (DoK Levels mapped to named Activities) */}
+                {Array.isArray(lesson.dokAssessments) && lesson.dokAssessments.length > 0 && (
+                  <div className="lp-avoid-break bg-[#FAF9F5] px-3.5 py-2.5">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+                      Assessment (Depth of Knowledge Levels — during timed activities)
+                    </p>
+                    <div className="mt-1.5 space-y-1.5">
+                      {lesson.dokAssessments.map((a, ai) => (
+                        <div
+                          key={ai}
+                          className="flex flex-wrap items-start gap-2 rounded-md border border-[#E2DDD0] bg-white px-2.5 py-1.5"
+                        >
+                          <DokPill level={a.dokLevel} />
+                          <div className="min-w-0 flex-1">
+                            <span className="font-bold text-[#132620]">
+                              {a.duringActivity}
+                              {a.indicatorCode ? ` (${a.indicatorCode})` : ''}:{' '}
+                            </span>
+                            <span className="text-[#2F3E38]">{a.task}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Lesson Closure */}
+                <div className="px-3.5 py-2.5">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+                    Lesson Closure
+                  </span>
+                  <EditableText
+                    value={lesson.lessonClosure || lesson.phase3Reflection}
+                    onChange={(v) => onDayChange(idx, 'lessonClosure', v)}
+                    className="mt-0.5 leading-relaxed"
+                    multiline
+                  />
+                </div>
+
+                {/* Official 4-Prompt Reflection & Remarks (After Teaching) */}
+                <div className="lp-avoid-break bg-[#F8F5EE] px-3.5 py-2.5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#5A6560]">
+                    Reflection &amp; Remarks (To be completed after teaching)
+                  </p>
+                  <div className="mt-1.5 grid gap-1.5 sm:grid-cols-2">
+                    {prompts.map((promptText, pi) => (
+                      <div key={pi} className="text-[11px] text-[#4F5B56]">
+                        <p className="italic">{pi + 1}. {promptText}</p>
+                        <div className="mt-2 border-b border-dashed border-[#A8A295]" />
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </section>
+          );
+        })}
+      </div>
+
+      <VettingBox isShs headteacherName={m.headteacherName} />
+      {isFreeUser && <PreviewWatermark />}
+    </div>
+  );
+}
+
+/**
+ * OFFICIAL GES / NaCCA KINDERGARTEN PLAY-BASED WEEKLY LESSON PLAN SHEET
+ */
+function KgLessonPlanSheet({ doc, isFreeUser, onMetaChange, onDayChange }) {
+  const m = doc.meta || {};
+  const centres = m.learningCentres || {};
+  return (
+    <div className="space-y-5 text-[#132620]">
+      <div className="border-b-4 border-double border-[#132620] pb-3 text-center">
+        {m.schoolCrestUrl && (
+          <img
+            src={m.schoolCrestUrl}
+            alt="School Crest"
+            className="mx-auto mb-2 h-14 w-14 object-contain"
+          />
+        )}
+        <EditableText
+          value={m.schoolName}
+          onChange={(v) => onMetaChange('schoolName', v)}
+          className="text-center text-base font-bold uppercase tracking-[0.1em] sm:text-xl"
+        />
+        <p className="mt-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-[#1C5D4A] sm:text-xs">
+          Ghana Education Service (GES / NaCCA) — Kindergarten Play-Based Weekly Plan
+        </p>
+      </div>
+
+      {/* KG Theme & 4Rs Overview */}
+      <div className="grid gap-2.5 text-xs sm:grid-cols-2">
+        <div className="rounded-lg border border-[#B9B3A5] bg-[#F8F5EE] p-3 space-y-1">
+          <p><strong>Class &amp; Size:</strong> {m.className} ({m.classSize} learners)</p>
+          <p><strong>Teacher:</strong> {m.teacherName} · <strong>District:</strong> {m.district}</p>
+          <p><strong>Term &amp; Week:</strong> {m.term}, {m.weekNumber} (Ends {m.weekEnding})</p>
+          <p><strong>Learning Area:</strong> {m.subject}</p>
+        </div>
+        <div className="rounded-lg border border-[#B9B3A5] bg-[#EAF2EE] p-3 space-y-1">
+          <p><strong>Theme:</strong> {m.theme || m.strand}</p>
+          <p><strong>Sub-Theme:</strong> {m.subTheme || m.topic}</p>
+          <p><strong>Content Standard:</strong> {m.contentStandard}</p>
+          <p><strong>Indicator:</strong> {m.indicator}</p>
+        </div>
+      </div>
+
+      {m.fourRsFocus && (
+        <div className="rounded-lg border border-[#B9B3A5] bg-white p-3 text-xs">
+          <span className="block text-[10px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+            4Rs Integrated Focus (Reading · Writing · Arithmetic · Creativity)
+          </span>
+          <EditableText value={m.fourRsFocus} onChange={(v) => onMetaChange('fourRsFocus', v)} multiline />
+        </div>
+      )}
+
+      {/* 4 Learning Centres / Corners Box */}
+      {(centres.dramaticPlay || centres.literacyCorner || centres.mathCorner || centres.creativeArtsCorner) && (
+        <div className="lp-avoid-break rounded-lg border border-[#3B4A44] bg-[#F8F5EE] p-3 text-xs">
+          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+            Learning Centres / Classroom Corners Setup
+          </p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded border border-[#D9D3C5] bg-white p-2">
+              <strong className="block text-[#132620]">Dramatic Play Corner</strong>
+              <p className="mt-0.5 text-[#36443F]">{centres.dramaticPlay}</p>
+            </div>
+            <div className="rounded border border-[#D9D3C5] bg-white p-2">
+              <strong className="block text-[#132620]">Literacy &amp; Book Corner</strong>
+              <p className="mt-0.5 text-[#36443F]">{centres.literacyCorner}</p>
+            </div>
+            <div className="rounded border border-[#D9D3C5] bg-white p-2">
+              <strong className="block text-[#132620]">Math &amp; Manipulatives Corner</strong>
+              <p className="mt-0.5 text-[#36443F]">{centres.mathCorner}</p>
+            </div>
+            <div className="rounded border border-[#D9D3C5] bg-white p-2">
+              <strong className="block text-[#132620]">Creative Arts &amp; Clay Corner</strong>
+              <p className="mt-0.5 text-[#36443F]">{centres.creativeArtsCorner}</p>
+            </div>
+          </div>
+          {m.tlrs && (
+            <p className="mt-2 border-t border-[#D9D3C5] pt-2 text-[11px]">
+              <strong>TLRs:</strong> {m.tlrs}
+            </p>
+          )}
+        </div>
+      )}
+
+      {/* Mobile Stacked KG Day Cards */}
+      <div className="no-print space-y-3 md:hidden">
+        {(doc.days || []).map((d, idx) => (
+          <div key={idx} className="overflow-hidden rounded-xl border border-[#B9B3A5] bg-white text-xs">
+            <div className="border-b border-[#D9D3C5] bg-[#E8E3D8] px-3 py-2 font-bold">
+              {d.day} — <span className="font-normal italic">{d.focus}</span>
+            </div>
+            <div className="divide-y divide-[#EAE5DA] p-3 space-y-2">
+              <div>
+                <p className="text-[10px] font-bold uppercase text-[#1C5D4A]">Circle Time / Starter</p>
+                <EditableText value={d.phase1Starter} onChange={(v) => onDayChange(idx, 'phase1Starter', v)} multiline />
+              </div>
+              <div className="pt-2">
+                <p className="text-[10px] font-bold uppercase text-[#1C5D4A]">Indoor Play &amp; Learning Centres</p>
+                <EditableText value={d.phase2Main} onChange={(v) => onDayChange(idx, 'phase2Main', v)} multiline />
+              </div>
+              {d.outdoorPlay && (
+                <div className="pt-2">
+                  <p className="text-[10px] font-bold uppercase text-[#1C5D4A]">Outdoor / Physical Play</p>
+                  <EditableText value={d.outdoorPlay} onChange={(v) => onDayChange(idx, 'outdoorPlay', v)} multiline />
+                </div>
+              )}
+              <div className="pt-2">
+                <p className="text-[10px] font-bold uppercase text-[#1C5D4A]">Storytime, Plenary &amp; Remarks</p>
+                <EditableText value={d.phase3Reflection} onChange={(v) => onDayChange(idx, 'phase3Reflection', v)} multiline />
+                <p className="mt-1 text-[11px] italic text-[#5A6560]">Remarks: {d.remarks || '______________________'}</p>
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Desktop & Print Official KG Play Table */}
+      <div className="hidden overflow-x-auto md:block print:block">
+        <table className="w-full border-collapse border border-[#3B4A44] text-xs">
+          <thead>
+            <tr className="bg-[#E8E3D8] text-[#132620]">
+              <th className="w-[13%] border border-[#3B4A44] px-2 py-2 text-left font-bold">Day &amp; Focus</th>
+              <th className="w-[21%] border border-[#3B4A44] px-2 py-2 text-left font-bold">Circle Time / Starter</th>
+              <th className="w-[30%] border border-[#3B4A44] px-2 py-2 text-left font-bold">Indoor Guided Play &amp; Learning Centres</th>
+              <th className="w-[18%] border border-[#3B4A44] px-2 py-2 text-left font-bold">Outdoor / Physical Play</th>
+              <th className="w-[18%] border border-[#3B4A44] px-2 py-2 text-left font-bold">Storytime, Plenary &amp; Remarks</th>
+            </tr>
+          </thead>
+          <tbody>
+            {(doc.days || []).map((d, idx) => (
+              <tr key={idx} className="align-top lp-avoid-break">
+                <td className="border border-[#B9B3A5] bg-[#F8F5EE] px-2 py-2">
+                  <p className="font-bold">{d.day}</p>
+                  <p className="mt-1 italic text-[#4F5B56]">{d.focus}</p>
+                </td>
+                <td className="border border-[#B9B3A5] px-2 py-2">
+                  <EditableText value={d.phase1Starter} onChange={(v) => onDayChange(idx, 'phase1Starter', v)} multiline />
+                </td>
+                <td className="border border-[#B9B3A5] px-2 py-2">
+                  <EditableText value={d.phase2Main} onChange={(v) => onDayChange(idx, 'phase2Main', v)} multiline />
+                </td>
+                <td className="border border-[#B9B3A5] px-2 py-2">
+                  <EditableText value={d.outdoorPlay || ''} onChange={(v) => onDayChange(idx, 'outdoorPlay', v)} multiline />
+                </td>
+                <td className="border border-[#B9B3A5] px-2 py-2">
+                  <EditableText value={d.phase3Reflection} onChange={(v) => onDayChange(idx, 'phase3Reflection', v)} multiline />
+                  <p className="mt-2 border-t border-dashed border-[#D9D3C5] pt-1 text-[11px] italic text-[#5A6560]">
+                    Remarks: {d.remarks || '________________'}
+                  </p>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <VettingBox isShs={false} headteacherName={m.headteacherName} />
+      {isFreeUser && <PreviewWatermark />}
+    </div>
+  );
+}
+
 function SchemeSheet({ doc, isFreeUser, onMetaChange, onWeekChange }) {
   const m = doc.meta;
   return (
@@ -1006,7 +1625,13 @@ function ExamSheet({
         </p>
         <p className="mt-1 text-xs font-medium text-[#5A6560]">
           TIME ALLOWED: {m.duration} &nbsp;|&nbsp; TOTAL MARKS: {m.totalMarks}
+          {m.academicYear ? `  |  ${m.academicYear}` : ''}
         </p>
+        {m.customInstructions && (
+          <p className="mt-1.5 text-xs italic text-[#2F3E38]">
+            Instructions: {m.customInstructions}
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap justify-between gap-3 border-t border-[#D9D3C5] pt-3 text-left text-xs font-semibold sm:text-sm">
           <span>CANDIDATE NAME: ________________________________________</span>
           <span>INDEX NO.: _____________________</span>
@@ -1072,12 +1697,73 @@ function ExamSheet({
         <div className="lp-page-break mt-8 border-t-2 border-dashed border-[#1C5D4A] pt-6">
           <div className="mb-4 text-center">
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#1C5D4A]">
-              Official Marking Scheme — Teacher Copy
+              Official Marking Scheme &amp; NaCCA Table of Specification — Teacher Copy
             </p>
             <p className="mt-0.5 text-[11px] text-[#5A6560]">
+              {m.dokProfileLabel ? `${m.dokProfileLabel} · ` : ''}
               Exports on a clean separate page inside your Microsoft Word (.docx) file.
             </p>
           </div>
+
+          {/* Official NaCCA Table of Specification (Test Blueprint) */}
+          {m.includeTos !== false && (() => {
+            const tos =
+              doc.tableOfSpecification ||
+              computeTableOfSpecification(doc.objectives, doc.theory, m.topicsCovered || '');
+            if (!tos?.rows?.length) return null;
+            return (
+              <div className="lp-avoid-break mb-5 rounded-xl border border-[#3B4A44] bg-[#F8F5EE] p-3">
+                <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#1C5D4A]">
+                  Official NaCCA Table of Specification (Test Blueprint — Depth of Knowledge 1–4)
+                </p>
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[460px] border-collapse border border-[#3B4A44] bg-white text-[11px] sm:text-xs">
+                    <thead>
+                      <tr className="bg-[#E8E3D8] text-[#132620]">
+                        <th className="border border-[#3B4A44] px-2 py-1.5 text-left font-bold">Topic / Sub-Strand</th>
+                        <th className="border border-[#3B4A44] px-2 py-1.5 text-center font-bold">DoK 1<span className="block text-[9px] font-normal">Recall</span></th>
+                        <th className="border border-[#3B4A44] px-2 py-1.5 text-center font-bold">DoK 2<span className="block text-[9px] font-normal">Skills</span></th>
+                        <th className="border border-[#3B4A44] px-2 py-1.5 text-center font-bold">DoK 3<span className="block text-[9px] font-normal">Strategic</span></th>
+                        <th className="border border-[#3B4A44] px-2 py-1.5 text-center font-bold">DoK 4<span className="block text-[9px] font-normal">Extended</span></th>
+                        <th className="border border-[#3B4A44] px-2 py-1.5 text-center font-bold">Total</th>
+                        <th className="border border-[#3B4A44] px-2 py-1.5 text-center font-bold">Weight</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {tos.rows.map((r, ri) => (
+                        <tr key={ri}>
+                          <td className="border border-[#B9B3A5] px-2 py-1.5 font-medium">{r.topic}</td>
+                          <td className="border border-[#B9B3A5] px-2 py-1.5 text-center">{r.dok1}</td>
+                          <td className="border border-[#B9B3A5] px-2 py-1.5 text-center">{r.dok2}</td>
+                          <td className="border border-[#B9B3A5] px-2 py-1.5 text-center">{r.dok3}</td>
+                          <td className="border border-[#B9B3A5] px-2 py-1.5 text-center">{r.dok4}</td>
+                          <td className="border border-[#B9B3A5] px-2 py-1.5 text-center font-bold">{r.totalMarks}</td>
+                          <td className="border border-[#B9B3A5] px-2 py-1.5 text-center">{r.percent}%</td>
+                        </tr>
+                      ))}
+                      <tr className="bg-[#EAF2EE] font-bold text-[#132620]">
+                        <td className="border border-[#3B4A44] px-2 py-1.5">TOTAL MARKS (%)</td>
+                        <td className="border border-[#3B4A44] px-2 py-1.5 text-center">
+                          {tos.totals.dok1} <span className="text-[10px] font-normal">({tos.totals.pctDok1}%)</span>
+                        </td>
+                        <td className="border border-[#3B4A44] px-2 py-1.5 text-center">
+                          {tos.totals.dok2} <span className="text-[10px] font-normal">({tos.totals.pctDok2}%)</span>
+                        </td>
+                        <td className="border border-[#3B4A44] px-2 py-1.5 text-center">
+                          {tos.totals.dok3} <span className="text-[10px] font-normal">({tos.totals.pctDok3}%)</span>
+                        </td>
+                        <td className="border border-[#3B4A44] px-2 py-1.5 text-center">
+                          {tos.totals.dok4} <span className="text-[10px] font-normal">({tos.totals.pctDok4}%)</span>
+                        </td>
+                        <td className="border border-[#3B4A44] px-2 py-1.5 text-center">{tos.totals.totalMarks}</td>
+                        <td className="border border-[#3B4A44] px-2 py-1.5 text-center">100%</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="space-y-4 text-sm">
             <div>
@@ -1088,10 +1774,13 @@ function ExamSheet({
                     key={q.number}
                     className="rounded-lg border border-[#D9D3C5] bg-[#F8F5EE] px-3 py-2 text-xs"
                   >
-                    <span className="font-bold text-[#1C5D4A]">
-                      {q.number}. {q.answer}
-                    </span>{' '}
-                    — <span className="text-[#36443F]">{q.explanation}</span>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-bold text-[#1C5D4A]">
+                        {q.number}. {q.answer}
+                      </span>
+                      <DokPill level={q.dokLevel} />
+                    </div>
+                    <p className="mt-0.5 text-[#36443F]">{q.explanation}</p>
                   </div>
                 ))}
               </div>
@@ -1105,9 +1794,13 @@ function ExamSheet({
                     key={q.number}
                     className="lp-avoid-break rounded-lg border border-[#D9D3C5] bg-[#F8F5EE] p-3 text-xs sm:text-sm"
                   >
-                    <p className="font-bold">
-                      Question {q.number} ({q.marks} Marks)
-                    </p>
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="font-bold">
+                        Question {q.number} ({q.marks} Marks)
+                        {q.topic ? <span className="ml-1.5 font-normal text-[#5A6560]">· {q.topic}</span> : null}
+                      </p>
+                      <DokPill level={q.dokLevel} />
+                    </div>
                     {q.diagram && (
                       <DiagramRenderer diagram={q.diagram} context="marking_scheme" />
                     )}

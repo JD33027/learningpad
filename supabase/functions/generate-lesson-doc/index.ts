@@ -1,9 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 
-// LearningPad GH v4 — Production GES/NaCCA AI Engine
-// Fixes: 2-part parallel generation for 20-30Q exams, strict NaCCA codes, authentic Ghanaian English (no guessed local words),
-// structured Phase 2 (Teaching + Worked Examples + GESI + Class Exercises), subject-specific auto-TLRs, and blank post-lesson Remarks.
-
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
@@ -35,6 +31,11 @@ function buildClassPrefix(className = 'Basic 7 (JHS 1)') {
   return 'B7';
 }
 
+function extractShsYearNum(className = 'SHS 1 (Year 1)') {
+  const m = String(className).match(/SHS\s*(\d)|Year\s*(\d)/i);
+  return m ? Number(m[1] || m[2] || 1) : 1;
+}
+
 function formatReadableDate(raw: unknown) {
   const str = String(raw || '').trim();
   if (!str) return 'Friday';
@@ -59,13 +60,313 @@ function normalizeWeekLabel(raw: unknown) {
   return s;
 }
 
+function resolveShsDurations(rawDurations: unknown, daysCount: number): number[] {
+  const defaults = [80, 80, 60, 60, 60];
+  if (Array.isArray(rawDurations) && rawDurations.length > 0) {
+    return Array.from({ length: daysCount }, (_, i) => {
+      const val = Number(rawDurations[i] ?? rawDurations[rawDurations.length - 1] ?? defaults[i] ?? 60);
+      return Number.isFinite(val) && val >= 30 && val <= 180 ? Math.round(val) : 60;
+    });
+  }
+  return defaults.slice(0, daysCount);
+}
+
+function computeActivitySplit(totalMinutes: number) {
+  const starter = totalMinutes <= 45 ? 5 : 10;
+  const closure = totalMinutes <= 45 ? 5 : 10;
+  const main = Math.max(15, totalMinutes - starter - closure);
+  const a1 = Math.round(main / 3 / 5) * 5 || Math.floor(main / 3);
+  const a2 = Math.round((main - a1) / 2 / 5) * 5 || Math.floor((main - a1) / 2);
+  const a3 = Math.max(5, main - a1 - a2);
+  return { starter, closure, activities: [a1, a2, a3] };
+}
+
+function formatShsDurationSummary(durations: number[]) {
+  if (durations.length === 1) return `1 lesson: ${durations[0]} minutes`;
+  const allButLast = durations.slice(0, -1).join(', ');
+  const last = durations[durations.length - 1];
+  return `${durations.length} lessons: ${allButLast} and ${last} minutes`;
+}
+
+const OFFICIAL_SHS_REFLECTION_PROMPTS = [
+  "Which parts of the lesson held learners' attention, and which lost it?",
+  'Did the resources help learning? What was missing?',
+  'How many learners managed the assessment tasks, and how do I know?',
+  'What will I change next time?',
+];
+
 const GHANA_LANGUAGE_RULE = `CULTURAL & LANGUAGE RULE:
 - Use authentic Ghanaian everyday classroom contexts written in clear standard English (e.g., Kente cloth patterns, Makola or Kejetia market stalls, cocoa farms, trotro fares, Polytank water tanks, school gardens, Ghanaian cedis GH₵, ECG meters, football pitches).
+- Use clean Unicode math symbols (×, ÷, °, ², ³, √, π, ∠, sin⁻¹, cos⁻¹, tan⁻¹, θ, ≤, ≥, ≈) and never broken LaTeX commands.
 - NEVER invent, guess, or translate words into Twi, Ga, Ewe, Fante, or Dagbani unless the Subject is explicitly a Ghanaian Language.`;
 
-function buildLessonPrompt(input: Record<string, unknown>) {
-  const isShs = input.levelKey === 'shs';
-  const prefix = buildClassPrefix(String(input.className || 'Basic 7 (JHS 1)'));
+function buildShsLessonPrompt(input: Record<string, unknown>) {
+  const yearNum = extractShsYearNum(String(input.className || 'SHS 1 (Year 1)'));
+  const suffix = String(input.codeSuffix || '1.1.1');
+  const parts = suffix.split('.').filter(Boolean);
+  const strandNum = parts[0] || '1';
+  const subNum = parts[1] || '1';
+  const csCode = `${yearNum}.${strandNum}.${subNum}.CS.1`;
+  const loCode = `${yearNum}.${strandNum}.${subNum}.LO.1`;
+  const liCode1 = `${yearNum}.${strandNum}.${subNum}.LI.1`;
+  const liCode2 = `${yearNum}.${strandNum}.${subNum}.LI.2`;
+  const weekNumber = normalizeWeekLabel(input.weekNumber || 'Week 3');
+  const weekEnding = formatReadableDate(input.weekEnding);
+  const daysCount = Math.min(5, Math.max(1, Number(input.daysPerWeek || 5)));
+  const durations = resolveShsDurations(input.lessonDurations, daysCount);
+  const durationSummary = formatShsDurationSummary(durations);
+  const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'].slice(0, daysCount);
+
+  const scheduleGuide = dayNames
+    .map((day, idx) => {
+      const mins = durations[idx];
+      const split = computeActivitySplit(mins);
+      return `  * Lesson ${idx + 1}, ${day} (${mins} minutes): Starter (${split.starter} mins) + Activity 1 (${split.activities[0]} mins) + Activity 2 (${split.activities[1]} mins) + Activity 3 (${split.activities[2]} mins) + Lesson Closure (${split.closure} mins) = ${mins} mins EXACTLY.`;
+    })
+    .join('\n');
+
+  const customLines: string[] = [];
+  if (String(input.customContentStandard || '').trim()) {
+    customLines.push(`- Teacher-specified Content Standard (MUST honor): ${String(input.customContentStandard).trim()}`);
+  }
+  if (String(input.customLearningOutcome || '').trim()) {
+    customLines.push(`- Teacher-specified Learning Outcome (MUST honor): ${String(input.customLearningOutcome).trim()}`);
+  }
+  if (String(input.customIndicator || '').trim()) {
+    customLines.push(`- Teacher-specified Learning Indicator(s) (MUST honor): ${String(input.customIndicator).trim()}`);
+  }
+  if (String(input.customEssentialQuestion || '').trim()) {
+    customLines.push(`- Teacher-specified Essential Question(s) (MUST include): ${String(input.customEssentialQuestion).trim()}`);
+  }
+  if (String(input.customKeywords || '').trim()) {
+    customLines.push(`- Teacher-specified Keywords (MUST include): ${String(input.customKeywords).trim()}`);
+  }
+  if (Array.isArray(input.pedagogicalStrategies) && input.pedagogicalStrategies.length > 0) {
+    customLines.push(`- Teacher-selected Pedagogical Strategies (MUST use): ${input.pedagogicalStrategies.join(', ')}`);
+  }
+  if (String(input.tlrs || '').trim()) {
+    customLines.push(`- Teacher-specified TLRs (MUST include): ${String(input.tlrs).trim()}`);
+  }
+  if (String(input.differentiationFocus || '').trim()) {
+    customLines.push(`- Teacher-specified Differentiation/Class Need (MUST integrate into HP/P/AP matrix): ${String(input.differentiationFocus).trim()}`);
+  }
+
+  return `You are a Senior Ghana Education Service (GES) & NaCCA SHS Curriculum Master Trainer.
+Generate an authentic, classroom-ready New 2024+ NaCCA SHS WEEKLY LEARNING PLANNER as STRICT JSON ONLY (no markdown fences, no commentary).
+
+INPUTS:
+- School: ${input.schoolName || 'Ghana Senior High School'}
+- Teacher: ${input.teacherName || 'Subject Teacher'}
+- District: ${input.district || 'Ghana Education Directorate'}
+- Form / Class: ${input.className || 'SHS 1 (Year 1)'} (Class Size: ${input.classSize || 42})
+- Subject: ${input.subject || 'Core Mathematics'}
+- Semester & Week: ${input.term || 'Semester 1'}, ${weekNumber} (Week Ending: ${weekEnding})
+- Duration Schedule: ${durationSummary}
+- Strand: ${input.strand || 'Core Strand'}
+- Sub-Strand: ${input.subStrand || input.topic || 'Core Sub-Strand'}
+- Specific Weekly Topic Focus: ${input.topic || input.subStrand || 'Core Concept'}
+- Official NaCCA SHS Code Pattern: CS=${csCode}, LO=${loCode}, LI=${liCode1}, ${liCode2}
+${customLines.length ? `\nTEACHER CUSTOMIZATIONS (Honor faithfully; auto-generate everything else):\n${customLines.join('\n')}` : ''}
+
+EXACT LESSON TIME SCHEDULE (minutes MUST sum to each lesson's exact duration):
+${scheduleGuide}
+
+${GHANA_LANGUAGE_RULE}
+
+STRICT QUALITY RULES:
+1. Weekly Overview MUST include:
+   - "contentStandards": array starting with "${csCode}: ..."
+   - "learningOutcomes": array starting with "${loCode}: ..."
+   - "learningIndicators": array of 2–3 distinct indicators starting with "${liCode1}: ...", "${liCode2}: ..."
+   - "essentialQuestions": 2–3 genuine thought-provoking inquiry questions
+   - "pedagogicalStrategies": 4–6 concrete SHS strategies (e.g., Explicit Teaching, Think-Pair-Share, Talk for Learning, Problem-Based Learning, Scaffolded Practice)
+   - "tlrs": specific, realistic resources for ${input.subject} (${input.topic || input.subStrand})
+   - "differentiation": FULL 3×3 matrix with keys "content", "process", "product", each having "hp" (Highly Proficient), "p" (Proficient), and "ap" (Approaching Proficiency) with concrete, subject-specific strategies (not vague boilerplate!)
+   - "keywords": 6–10 crisp subject terms
+2. Every single lesson in "days" (Lessons 1 to ${daysCount}) MUST contain:
+   - "lessonNumber", "day", "durationMinutes" matching the exact schedule above
+   - "learningIndicators": the specific LI code(s) targeted in that lesson
+   - "phase1Starter": engaging warm-up with exact starter duration
+   - "activities": EXACTLY 3 timed activities (Activity 1, Activity 2, Activity 3) matching the exact minutes above, where each activity has:
+     * "title": concise activity name (e.g. "Guided Derivation & Worked Board Example")
+     * "minutes": exact integer matching the schedule above
+     * "teacherSteps": array of 2–3 concrete numbered steps with real worked examples, values, or board demonstrations
+     * "learnerSteps": array of 2–3 matching numbered learner actions
+   - "dokAssessments": array of 3 Depth of Knowledge assessments mapped explicitly to Activity 1, Activity 2, and Activity 3 (each with "duringActivity", "indicatorCode", "dokLevel" 1–4, "dokLabel", and concrete "task" with actual questions/problems!)
+   - "lessonClosure": crisp synthesis + preview of next lesson
+   - "remarks": "" (MUST remain empty string — teacher writes after teaching!)
+
+Return strictly valid JSON:
+{
+  "docType": "lesson_plan",
+  "formatType": "shs",
+  "createdAt": "${new Date().toISOString()}",
+  "meta": {
+    "schoolName": "${input.schoolName || ''}",
+    "teacherName": "${input.teacherName || ''}",
+    "district": "${input.district || ''}",
+    "term": "${input.term || 'Semester 1'}",
+    "weekNumber": "${weekNumber}",
+    "weekEnding": "${weekEnding}",
+    "className": "${input.className || 'SHS 1 (Year 1)'}",
+    "form": "SHS ${yearNum}",
+    "classSize": "${input.classSize || '42'}",
+    "subject": "${input.subject || 'Core Mathematics'}",
+    "lessonDurations": ${JSON.stringify(durations)},
+    "duration": "${durationSummary}",
+    "strand": "${input.strand || ''}",
+    "subStrand": "${input.subStrand || ''}",
+    "topic": "${input.topic || ''}",
+    "contentStandard": "${csCode}: ...",
+    "contentStandards": ["${csCode}: ..."],
+    "learningOutcomes": ["${loCode}: ..."],
+    "indicator": "${liCode1}: ...",
+    "learningIndicators": ["${liCode1}: ...", "${liCode2}: ..."],
+    "performanceIndicator": "...",
+    "coreCompetencies": ["Critical Thinking and Problem Solving (CP)", "Communication and Collaboration (CC)"],
+    "essentialQuestions": ["...", "..."],
+    "pedagogicalStrategies": ["...", "..."],
+    "tlrs": "...",
+    "differentiation": {
+      "content": { "hp": "...", "p": "...", "ap": "..." },
+      "process": { "hp": "...", "p": "...", "ap": "..." },
+      "product": { "hp": "...", "p": "...", "ap": "..." }
+    },
+    "keywords": ["...", "..."],
+    "gesiNotes": "...",
+    "reference": "NaCCA / GES New SHS ${input.subject} Curriculum (2024+), Year ${yearNum}"
+  },
+  "days": [
+    {
+      "lessonNumber": 1,
+      "day": "Monday",
+      "durationMinutes": ${durations[0]},
+      "focus": "...",
+      "learningIndicators": ["${liCode1}: ..."],
+      "phase1Starter": "...",
+      "activities": [
+        {
+          "title": "...",
+          "minutes": ${computeActivitySplit(durations[0]).activities[0]},
+          "teacherSteps": ["1. ...", "2. ..."],
+          "learnerSteps": ["1. ...", "2. ..."]
+        }
+      ],
+      "dokAssessments": [
+        {
+          "duringActivity": "During Activity 1",
+          "indicatorCode": "${liCode1}",
+          "dokLevel": 2,
+          "dokLabel": "Skills / Conceptual Understanding",
+          "task": "..."
+        }
+      ],
+      "lessonClosure": "...",
+      "remarks": ""
+    }
+  ]
+}`;
+}
+
+function buildKgLessonPrompt(input: Record<string, unknown>) {
+  const prefix = buildClassPrefix(String(input.className || 'KG 1'));
+  const suffix = String(input.codeSuffix || '1.1.1');
+  const csCode = `${prefix}.${suffix}`;
+  const indCode = `${prefix}.${suffix}.1`;
+  const weekNumber = normalizeWeekLabel(input.weekNumber || 'Week 3');
+  const weekEnding = formatReadableDate(input.weekEnding);
+  const daysCount = Math.min(5, Math.max(1, Number(input.daysPerWeek || 5)));
+
+  const customLines: string[] = [];
+  if (String(input.kgTheme || '').trim()) customLines.push(`- Theme (MUST use): ${String(input.kgTheme).trim()}`);
+  if (String(input.kgSubTheme || '').trim()) customLines.push(`- Sub-Theme (MUST use): ${String(input.kgSubTheme).trim()}`);
+  if (Array.isArray(input.learningCentres) && input.learningCentres.length > 0) {
+    customLines.push(`- Selected Learning Centres (MUST focus on): ${input.learningCentres.join(', ')}`);
+  }
+  if (String(input.fourRsFocus || '').trim()) customLines.push(`- 4Rs Emphasis: ${String(input.fourRsFocus).trim()}`);
+  if (String(input.tlrs || '').trim()) customLines.push(`- Teacher TLRs: ${String(input.tlrs).trim()}`);
+
+  return `You are a Senior Ghana Education Service (GES) & NaCCA Early Childhood (Kindergarten) Master Trainer.
+Generate an inspection-ready, joyful, play-based Official GES/NaCCA KINDERGARTEN WEEKLY LESSON PLAN as STRICT JSON ONLY (no markdown fences, no commentary).
+
+INPUTS:
+- School: ${input.schoolName || 'Ghana KG School'}
+- Teacher: ${input.teacherName || 'KG Facilitator'}
+- District: ${input.district || 'Ghana Education Directorate'}
+- Class: ${input.className || 'KG 1'} (Class Size: ${input.classSize || 35})
+- Learning Area / Subject: ${input.subject || 'Our World & Our People (OWOP)'}
+- Term & Week: ${input.term || 'Term 1'}, ${weekNumber} (Week Ending: ${weekEnding})
+- Days: ${daysCount} days (starting Monday), Duration: ${input.duration || '60 mins / session'}
+- Strand: ${input.strand || 'All About Me'}
+- Sub-Strand / Weekly Focus: ${input.topic || input.subStrand || 'My Family and Home'}
+- Content Standard Code: ${csCode} · Indicator Code: ${indCode}
+${customLines.length ? `\nTEACHER CUSTOMIZATIONS:\n${customLines.join('\n')}` : ''}
+
+${GHANA_LANGUAGE_RULE}
+
+STRICT EARLY CHILDHOOD QUALITY RULES:
+1. Follow NaCCA KG Play-Based Integrated Learning: Theme + Sub-Theme + 4Rs (Reading, Writing, Arithmetic, Creativity) + Learning Centres/Corners!
+2. Populate "learningCentres" with concrete Ghanaian hands-on materials for 4 corners: "dramaticPlay", "literacyCorner", "mathCorner", "creativeArtsCorner".
+3. For every day in "days", make activities age-appropriate (ages 4–6, concrete objects, songs, rhymes, picture cards, bottle tops, clay, sand trays — NEVER formal chalk-and-talk lectures!):
+   - "phase1Starter": Circle Time (greeting song/rhyme, weather/day chart, picture talk linking to theme)
+   - "phase2Main": Indoor Guided Play & Learning Centres Rotation (short mini-lesson + small-group rotation across the 4 corners + inclusion/support for shy or struggling children)
+   - "outdoorPlay": Outdoor / Physical Play & Gross Motor Game connected to the theme (e.g. Ampe-inspired counting hop, beanbag toss, nature walk)
+   - "phase3Reflection": Storytime / Plenary & Show-and-Tell (children share creations, sing closing rhyme, oral check)
+   - "remarks": "" (empty string — teacher fills by hand after class!)
+
+Return strictly valid JSON:
+{
+  "docType": "lesson_plan",
+  "formatType": "kg",
+  "createdAt": "${new Date().toISOString()}",
+  "meta": {
+    "schoolName": "${input.schoolName || ''}",
+    "teacherName": "${input.teacherName || ''}",
+    "district": "${input.district || ''}",
+    "term": "${input.term || 'Term 1'}",
+    "weekNumber": "${weekNumber}",
+    "weekEnding": "${weekEnding}",
+    "className": "${input.className || 'KG 1'}",
+    "classSize": "${input.classSize || '35'}",
+    "subject": "${input.subject || 'Language & Literacy'}",
+    "duration": "${input.duration || '60 mins'}",
+    "theme": "...",
+    "subTheme": "...",
+    "strand": "${input.strand || ''}",
+    "subStrand": "${input.subStrand || ''}",
+    "topic": "${input.topic || ''}",
+    "contentStandard": "${csCode}: ...",
+    "indicator": "${indCode}: ...",
+    "performanceIndicator": "...",
+    "fourRsFocus": "Reading: ... | Writing: ... | Arithmetic: ... | Creativity: ...",
+    "learningCentres": {
+      "dramaticPlay": "...",
+      "literacyCorner": "...",
+      "mathCorner": "...",
+      "creativeArtsCorner": "..."
+    },
+    "coreCompetencies": ["Communication and Collaboration (CC)", "Creativity and Innovation (CI)", "Personal Development and Leadership (PL)"],
+    "tlrs": "...",
+    "reference": "NaCCA / GES Kindergarten Curriculum (${input.className || 'KG 1'})"
+  },
+  "days": [
+    {
+      "day": "Monday",
+      "focus": "...",
+      "phase1Starter": "...",
+      "phase2Main": "...",
+      "outdoorPlay": "...",
+      "phase3Reflection": "...",
+      "remarks": ""
+    }
+  ]
+}`;
+}
+
+function buildBasicOrJhsLessonPrompt(input: Record<string, unknown>) {
+  const isJhs = input.levelKey === 'jhs';
+  const formatType = isJhs ? 'jhs' : 'primary';
+  const prefix = buildClassPrefix(String(input.className || (isJhs ? 'Basic 7 (JHS 1)' : 'Basic 4')));
   const suffix = String(input.codeSuffix || '1.1.1');
   const csCode = `${prefix}.${suffix}`;
   const indCode = `${prefix}.${suffix}.1`;
@@ -74,10 +375,28 @@ function buildLessonPrompt(input: Record<string, unknown>) {
   const customTlrs = String(input.tlrs || '').trim();
   const daysCount = Math.min(5, Math.max(1, Number(input.daysPerWeek || 5)));
 
+  const customLines: string[] = [];
+  if (String(input.customContentStandard || '').trim()) {
+    customLines.push(`- Teacher-specified Content Standard: ${String(input.customContentStandard).trim()}`);
+  }
+  if (String(input.customIndicator || '').trim()) {
+    customLines.push(`- Teacher-specified Indicator: ${String(input.customIndicator).trim()}`);
+  }
+  if (String(input.differentiationFocus || '').trim()) {
+    customLines.push(`- Teacher Differentiation / Special Needs Note: ${String(input.differentiationFocus).trim()}`);
+  }
+
+  const levelPedagogy = isJhs
+    ? `JHS COMMON CORE PROGRAMME (CCP · B7–B9) PEDAGOGY:
+- Use investigative, inquiry-based, practical/lab, ICT-integrated, and real-life Ghanaian problem-solving tasks.
+- Include explicit Depth of Knowledge (DoK Level 1–3) formative assessment questions in Phase 2 and BECE-aligned reasoning.`
+    : `PRIMARY STANDARDS-BASED CURRICULUM (SBC · B1–B6) PEDAGOGY:
+- Use concrete/tactile Teaching & Learning Resources (bottle tops, number cards, drawings, everyday objects), short songs/games in Starter, guided chalkboard examples, and child-friendly oral & written checks.`;
+
   return `You are a Senior Ghana Education Service (GES) & NaCCA Master Trainer.
-Generate an inspection-ready, deeply practical ${
-    isShs ? 'New 2024+ NaCCA SHS Weekly Learning Planner' : 'Official GES 3-Phase Weekly Lesson Plan'
-  } as STRICT JSON ONLY (no markdown fences, no commentary).
+Generate an inspection-ready, deeply practical Official GES 3-Phase Weekly Lesson Plan (${
+    isJhs ? 'JHS Common Core Programme — B7–B9' : 'Primary Standards-Based Curriculum — B1–B6'
+  }) as STRICT JSON ONLY (no markdown fences, no commentary).
 
 INPUTS:
 - School: ${input.schoolName}
@@ -95,20 +414,23 @@ INPUTS:
 - Required Indicator Code: ${indCode}
 - Core Competencies: ${JSON.stringify(input.competencies || [])}
 - TLRs: ${customTlrs ? customTlrs : `AUTO-GENERATE accurate, realistic Teaching & Learning Resources specifically for ${input.subject} (${input.topic || input.subStrand}).`}
+${customLines.length ? `\nTEACHER CUSTOMIZATIONS:\n${customLines.join('\n')}` : ''}
+
+${levelPedagogy}
 
 ${GHANA_LANGUAGE_RULE}
 
 STRICT QUALITY RULES:
 1. "contentStandard" MUST begin with "${csCode}: " and "indicator" MUST begin with "${indCode}: ".
 2. Every single day's "phase2Main" MUST be rich, practical, and formatted with newline sections:
-   "1. Teaching & Worked Examples: (include concrete chalkboard worked examples, real numbers/facts, or step-by-step demonstrations)\n2. Guided Learner Activity: (pair/group hands-on task)\n3. Differentiation & GESI: (specific support for struggling learners, extension for fast finishers, gender-inclusive roles)\n4. Formative Assessment: (2–3 concrete short class exercises with clear expectations)"
+   "1. Teaching & Worked Examples: (concrete chalkboard worked examples, real numbers/facts, or step-by-step demonstrations)\\n2. Guided Learner Activity: (pair/group hands-on task)\\n3. Differentiation & GESI: (specific support for struggling learners, extension for fast finishers, gender-inclusive roles)\\n4. Formative Assessment: (2–3 concrete short class exercises${isJhs ? ' tagged with DoK Level 1–3' : ''} with clear expectations)"
 3. Every single day's "remarks" MUST be "" (empty string — teachers fill remarks by hand AFTER teaching!).
 4. "weekNumber" MUST be "${weekNumber}" and "weekEnding" MUST be "${weekEnding}".
 
 Return strictly valid JSON:
 {
   "docType": "lesson_plan",
-  "formatType": "${isShs ? 'shs' : 'basic_jhs'}",
+  "formatType": "${formatType}",
   "createdAt": "${new Date().toISOString()}",
   "meta": {
     "schoolName": "${input.schoolName}",
@@ -130,9 +452,6 @@ Return strictly valid JSON:
     "coreCompetencies": ["..."],
     "tlrs": "...",
     "reference": "NaCCA / GES ${input.subject} Curriculum for ${input.className}",
-    "keywords": ["..."],
-    "essentialQuestions": ["..."],
-    "pedagogicalStrategies": ["..."],
     "gesiNotes": "..."
   },
   "days": [
@@ -141,9 +460,8 @@ Return strictly valid JSON:
       "focus": "...",
       "phase1Starter": "...",
       "phase2Main": "...",
-      "learnerActivities": "...",
       "phase3Reflection": "...",
-      "assessmentCue": "DoK Level 2 (...)",
+      "assessmentCue": "${isJhs ? 'DoK Level 2 (Skills & Concepts)' : 'Oral & Written Check'}",
       "remarks": ""
     }
   ]
@@ -174,13 +492,13 @@ Return strictly valid JSON:
   "docType": "scheme",
   "createdAt": "${new Date().toISOString()}",
   "meta": {
-    "schoolName": "${input.schoolName}",
-    "teacherName": "${input.teacherName}",
-    "district": "${input.district}",
+    "schoolName": "${input.schoolName || ''}",
+    "teacherName": "${input.teacherName || ''}",
+    "district": "${input.district || ''}",
     "term": "${input.term || 'Term 1'}",
     "academicYear": "${input.academicYear || '2026 / 2027'}",
-    "className": "${input.className}",
-    "subject": "${input.subject}"
+    "className": "${input.className || ''}",
+    "subject": "${input.subject || ''}"
   },
   "weeks": [
     {
@@ -196,18 +514,44 @@ Return strictly valid JSON:
 }`;
 }
 
+function describeDokProfile(profileKey: unknown): { key: string; label: string; rule: string } {
+  const key = String(profileKey || 'balanced').toLowerCase();
+  if (key === 'foundational') {
+    return {
+      key: 'foundational',
+      label: 'Foundational (DoK 1–2 Focus)',
+      rule: 'Target ~40% DoK 1 (Recall & Reproduction), ~45% DoK 2 (Skills & Concepts), ~15% DoK 3 (Strategic Thinking), 0% DoK 4.',
+    };
+  }
+  if (key === 'challenge') {
+    return {
+      key: 'challenge',
+      label: 'BECE / WASSCE Challenge (DoK 2–4)',
+      rule: 'Target ~10% DoK 1 (Recall), ~25% DoK 2 (Skills & Concepts), ~40% DoK 3 (Strategic Thinking), ~25% DoK 4 (Extended Thinking / Multi-step Application).',
+    };
+  }
+  return {
+    key: 'balanced',
+    label: 'Official NaCCA Balanced (DoK 1–4)',
+    rule: 'Target ~20% DoK 1 (Recall & Reproduction), ~35% DoK 2 (Skills & Concepts), ~30% DoK 3 (Strategic Thinking), ~15% DoK 4 (Extended Thinking).',
+  };
+}
+
 function buildExamObjectivesPrompt(input: Record<string, unknown>, startNum: number, count: number) {
-  return `You are a Ghana WAEC (BECE / WASSCE) & GES Chief Examiner.
+  const dok = describeDokProfile(input.dokProfile);
+  return `You are a Ghana WAEC (BECE / WASSCE) & GES/NaCCA Chief Examiner.
 Generate EXACTLY ${count} genuine, authentic multiple-choice objective questions numbered ${startNum} to ${startNum + count - 1} for:
 - Class: ${input.className}
 - Subject: ${input.subject}
-- Topics Covered: ${input.topics}
+- Topics Covered (set questions STRICTLY from these topics): ${input.topics}
+- Depth of Knowledge (DoK) Cognitive Profile: ${dok.label} — ${dok.rule}
 
 ${GHANA_LANGUAGE_RULE}
 
 STRICT RULES:
-- Every question MUST be a real, solvable ${input.subject} exam question (for Math/Science include real numbers, calculations, formulas, diagrams-in-words, or Ghanaian cedis GH₵ word problems).
-- NEVER write meta/placeholder questions like "Which best defines a core principle of X?" or "Unrelated concept outside X".
+- Every question MUST be a real, solvable ${input.subject} exam question (for Math/Science include real numbers, calculations, formulas, or Ghanaian cedis GH₵ word problems).
+- Assign each question its accurate "topic" (from the Topics Covered list above) and its exact NaCCA "dokLevel" integer (1 = Recall, 2 = Skills/Concepts, 3 = Strategic Thinking, 4 = Extended Thinking) matching the requested DoK cognitive profile!
+- NEVER mention "DoK" inside the question text itself (the student paper must stay clean).
 - Provide 4 distinct plausible options (no "A." prefix inside the option string), exact correct letter ("A", "B", "C", or "D") balanced across A–D, and a crisp 1-sentence explanation showing the exact answer/working.
 
 Return STRICT JSON ONLY:
@@ -215,6 +559,8 @@ Return STRICT JSON ONLY:
   "objectives": [
     {
       "number": ${startNum},
+      "topic": "...",
+      "dokLevel": 2,
       "question": "...",
       "options": ["...", "...", "...", "..."],
       "answer": "B",
@@ -225,18 +571,21 @@ Return STRICT JSON ONLY:
 }
 
 function buildExamTheoryPrompt(input: Record<string, unknown>, theoryCount: number) {
-  return `You are a Ghana WAEC (BECE / WASSCE) & GES Chief Examiner.
+  const dok = describeDokProfile(input.dokProfile);
+  return `You are a Ghana WAEC (BECE / WASSCE) & GES/NaCCA Chief Examiner.
 Generate EXACTLY ${theoryCount} authentic structured/theory exam questions (15 marks each) + detailed step-by-step Marking Guide for:
 - Class: ${input.className}
 - Subject: ${input.subject}
-- Topics Covered: ${input.topics}
+- Topics Covered (set questions STRICTLY from these topics): ${input.topics}
+- Depth of Knowledge (DoK) Cognitive Profile: ${dok.label} — ${dok.rule}
 
 ${GHANA_LANGUAGE_RULE}
 
 STRICT RULES:
 - Every question MUST be a real ${input.subject} theory/problem-solving question (e.g. for Math: real equations, real area/perimeter/fraction/bearing/trigonometry calculations with GH₵ or school garden measurements; for Science: real experiments/processes; for English/Social Studies: real Ghanaian passages/scenarios).
-- NEVER write generic boilerplate like "Clearly define the main concept of X" repeated across questions.
-- Split each question into (a), (b), (c) parts whose mark allocations add up cleanly to 15 marks.
+- Assign each question its exact "topic" (from Topics Covered), its dominant "dokLevel" (1–4), AND "partDokLevels" array matching parts (a), (b), (c) — e.g. [1, 2, 3] or [2, 3, 4] so NaCCA cognitive progression is authentic!
+- NEVER mention "DoK" inside the student question prompt or parts (keep the student paper clean; DoK appears ONLY in the Teacher's Marking Scheme and Table of Specification).
+- Split each question into (a), (b), (c) parts whose mark allocations add up cleanly to 15 marks (format each part ending with "[X marks]").
 - In "markingGuide", provide the ACTUAL worked answers, calculations, and exact mark awards (not vague rubrics!).
 - VECTOR DIAGRAM SUPPORT: Whenever a question involves bearings, triangles, right-angled elevation/depression, rectangles/plots, cylinders/tanks, circles, or bar charts, include an optional "diagram" object on that question using ONE of these exact shapes:
   * Bearing: {"type":"bearing","placement":"marking_scheme","startLabel":"A","legs":[{"distance":12,"unit":"km","bearingDeg":315,"label":"12 km"},{"distance":8,"unit":"km","bearingDeg":45,"label":"8 km"}],"caption":"Bearing diagram for Question 2"}
@@ -246,13 +595,16 @@ STRICT RULES:
   * Cylinder: {"type":"cylinder","placement":"question","radius":"r = 1.2 m","height":"h = 1.81 m","caption":"Cylindrical water tank"}
   * Circle: {"type":"circle","placement":"question","radius":"r = 7 cm"}
   * Bar chart: {"type":"bar_chart","placement":"question","yLabel":"Frequency","bars":[{"label":"Mon","value":14},{"label":"Tue","value":20},{"label":"Wed","value":16},{"label":"Thu","value":24}]}
-  Use "placement":"marking_scheme" when the question asks the student to DRAW the diagram (so the student sees a blank sketch box and the Marking Scheme displays the exact solved diagram), or "placement":"question" when the diagram is given to the student. Omit "diagram" for purely verbal/essay questions.
+  Use "placement":"marking_scheme" when the question asks the student to DRAW the diagram, or "placement":"question" when given to the student. Omit or set "diagram": null for purely verbal/essay questions.
 
 Return STRICT JSON ONLY:
 {
   "theory": [
     {
       "number": 1,
+      "topic": "...",
+      "dokLevel": 3,
+      "partDokLevels": [1, 2, 3],
       "marks": 15,
       "prompt": "...",
       "diagram": null,
@@ -261,6 +613,103 @@ Return STRICT JSON ONLY:
     }
   ]
 }`;
+}
+
+function clampDok(val: unknown, fallback = 2): 1 | 2 | 3 | 4 {
+  const n = Math.round(Number(val));
+  if (n >= 1 && n <= 4) return n as 1 | 2 | 3 | 4;
+  return fallback as 1 | 2 | 3 | 4;
+}
+
+function computeTableOfSpecification(
+  objectives: Array<Record<string, unknown>>,
+  theory: Array<Record<string, unknown>>,
+  fallbackTopicsRaw: string
+) {
+  const fallbackTopics = String(fallbackTopicsRaw || '')
+    .split(/(?:[\n;]+|,(?![^(]*\)))/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const rowMap = new Map<string, { topic: string; dok1: number; dok2: number; dok3: number; dok4: number; totalMarks: number }>();
+
+  const ensureRow = (topicLabel: string) => {
+    const clean = (topicLabel || fallbackTopics[0] || 'Core Topic').trim();
+    const key = clean.toLowerCase();
+    if (!rowMap.has(key)) {
+      rowMap.set(key, { topic: clean, dok1: 0, dok2: 0, dok3: 0, dok4: 0, totalMarks: 0 });
+    }
+    return rowMap.get(key)!;
+  };
+
+  objectives.forEach((q, idx) => {
+    const topic = String(q.topic || fallbackTopics[idx % Math.max(1, fallbackTopics.length)] || 'General Topic');
+    const dok = clampDok(q.dokLevel, (idx % 3) + 1);
+    const row = ensureRow(topic);
+    row[`dok${dok}` as 'dok1' | 'dok2' | 'dok3' | 'dok4'] += 1;
+    row.totalMarks += 1;
+  });
+
+  theory.forEach((q, idx) => {
+    const topic = String(q.topic || fallbackTopics[idx % Math.max(1, fallbackTopics.length)] || 'General Topic');
+    const row = ensureRow(topic);
+    const totalQMarks = Number(q.marks) || 15;
+    const parts = Array.isArray(q.parts) ? q.parts : [];
+    const partDoks = Array.isArray(q.partDokLevels) ? q.partDokLevels : [];
+
+    if (parts.length > 0 && partDoks.length === parts.length) {
+      const parsedMarks = parts.map((pt) => {
+        const m = String(pt).match(/\[(\d+)\s*marks?\]/i) || String(pt).match(/\((\d+)\s*marks?\)/i);
+        return m ? Number(m[1]) : 0;
+      });
+      const parsedSum = parsedMarks.reduce((a, b) => a + b, 0);
+      const effectiveMarks =
+        parsedSum === totalQMarks
+          ? parsedMarks
+          : parts.map((_, pi) =>
+              pi === parts.length - 1
+                ? Math.max(1, totalQMarks - Math.floor(totalQMarks / parts.length) * (parts.length - 1))
+                : Math.floor(totalQMarks / parts.length)
+            );
+
+      effectiveMarks.forEach((mk, pi) => {
+        const d = clampDok(partDoks[pi], clampDok(q.dokLevel, 3));
+        row[`dok${d}` as 'dok1' | 'dok2' | 'dok3' | 'dok4'] += mk;
+        row.totalMarks += mk;
+      });
+    } else {
+      const d = clampDok(q.dokLevel, 3);
+      row[`dok${d}` as 'dok1' | 'dok2' | 'dok3' | 'dok4'] += totalQMarks;
+      row.totalMarks += totalQMarks;
+    }
+  });
+
+  const rows = Array.from(rowMap.values());
+  const totals = rows.reduce(
+    (acc, r) => ({
+      dok1: acc.dok1 + r.dok1,
+      dok2: acc.dok2 + r.dok2,
+      dok3: acc.dok3 + r.dok3,
+      dok4: acc.dok4 + r.dok4,
+      totalMarks: acc.totalMarks + r.totalMarks,
+    }),
+    { dok1: 0, dok2: 0, dok3: 0, dok4: 0, totalMarks: 0 }
+  );
+
+  const safeTotal = totals.totalMarks || 1;
+  return {
+    rows: rows.map((r) => ({
+      ...r,
+      percent: Math.round((r.totalMarks / safeTotal) * 100),
+    })),
+    totals: {
+      ...totals,
+      pctDok1: Math.round((totals.dok1 / safeTotal) * 100),
+      pctDok2: Math.round((totals.dok2 / safeTotal) * 100),
+      pctDok3: Math.round((totals.dok3 / safeTotal) * 100),
+      pctDok4: Math.round((totals.dok4 / safeTotal) * 100),
+    },
+  };
 }
 
 async function pickBestGroqModel(apiKey: string): Promise<string> {
@@ -296,7 +745,7 @@ async function pickBestGroqModel(apiKey: string): Promise<string> {
 async function runJsonPrompt(
   provider: { type: 'groq' | 'gemini'; key: string; model?: string },
   prompt: string,
-  maxTokens = 7000
+  maxTokens = 7500
 ) {
   if (provider.type === 'gemini') {
     const res = await fetch(
@@ -377,23 +826,24 @@ Deno.serve(async (req: Request) => {
 
     const { docType = 'lesson_plan', input = {} } = await req.json();
 
-    // EXAMS: Run Objectives (batched up to 15/call) + Theory in parallel so 30-question exams NEVER truncate!
     if (docType === 'exam') {
       const mcqCount = Math.min(30, Math.max(5, Number(input.mcqCount || 10)));
       const theoryCount = Math.min(6, Math.max(2, Number(input.theoryCount || 4)));
+      const dokMeta = describeDokProfile(input.dokProfile);
+      const includeTos = input.includeTos !== false;
 
       const tasks: Promise<Record<string, unknown>>[] = [];
       if (mcqCount <= 15) {
-        tasks.push(runJsonPrompt(provider, buildExamObjectivesPrompt(input, 1, mcqCount), 5000));
+        tasks.push(runJsonPrompt(provider, buildExamObjectivesPrompt(input, 1, mcqCount), 5500));
       } else {
         const firstHalf = Math.ceil(mcqCount / 2);
         const secondHalf = mcqCount - firstHalf;
-        tasks.push(runJsonPrompt(provider, buildExamObjectivesPrompt(input, 1, firstHalf), 5000));
+        tasks.push(runJsonPrompt(provider, buildExamObjectivesPrompt(input, 1, firstHalf), 5500));
         tasks.push(
-          runJsonPrompt(provider, buildExamObjectivesPrompt(input, firstHalf + 1, secondHalf), 5000)
+          runJsonPrompt(provider, buildExamObjectivesPrompt(input, firstHalf + 1, secondHalf), 5500)
         );
       }
-      tasks.push(runJsonPrompt(provider, buildExamTheoryPrompt(input, theoryCount), 5500));
+      tasks.push(runJsonPrompt(provider, buildExamTheoryPrompt(input, theoryCount), 6000));
 
       const results = await Promise.all(tasks);
       const theoryRes = results[results.length - 1];
@@ -404,6 +854,8 @@ Deno.serve(async (req: Request) => {
         .map((q: Record<string, unknown>, idx: number) => ({
           ...q,
           number: idx + 1,
+          dokLevel: clampDok(q.dokLevel, (idx % 3) + 1),
+          topic: String(q.topic || '').trim(),
         }));
 
       const theory = (Array.isArray(theoryRes?.theory) ? theoryRes.theory : []).map(
@@ -411,11 +863,17 @@ Deno.serve(async (req: Request) => {
           ...q,
           number: idx + 1,
           marks: Number(q.marks) || 15,
+          dokLevel: clampDok(q.dokLevel, 3),
+          topic: String(q.topic || '').trim(),
         })
       );
 
       const totalMarks =
         objectives.length + theory.reduce((sum, q) => sum + (Number(q.marks) || 15), 0);
+
+      const tableOfSpecification = includeTos
+        ? computeTableOfSpecification(objectives, theory, String(input.topics || ''))
+        : null;
 
       const examDoc = {
         docType: 'exam',
@@ -425,14 +883,20 @@ Deno.serve(async (req: Request) => {
           schoolName: input.schoolName || 'Ghana Basic / Senior High School',
           teacherName: input.teacherName || 'Subject Teacher',
           term: input.term || 'End of Term Examination',
+          academicYear: input.academicYear || '2026 / 2027',
           className: input.className || 'Basic 7 (JHS 1)',
           subject: input.subject || 'Mathematics',
           duration: input.duration || '1 Hour 45 Minutes',
           totalMarks,
           topicsCovered: input.topics || '',
+          dokProfile: dokMeta.key,
+          dokProfileLabel: dokMeta.label,
+          includeTos,
+          customInstructions: String(input.customInstructions || '').trim(),
         },
         objectives,
         theory,
+        tableOfSpecification,
       };
 
       return new Response(JSON.stringify({ document: examDoc }), {
@@ -451,39 +915,113 @@ Deno.serve(async (req: Request) => {
       });
     }
 
-    // LESSON PLAN (Basic/JHS or SHS)
-    const lessonDoc = await runJsonPrompt(provider, buildLessonPrompt(input), 7000);
-    const prefix = buildClassPrefix(String(input.className || 'Basic 7 (JHS 1)'));
-    const suffix = String(input.codeSuffix || '1.1.1');
-    const csCode = `${prefix}.${suffix}`;
-    const indCode = `${prefix}.${suffix}.1`;
+    // 4-Tier Official Lesson Plan Dispatch (KG | Primary | JHS | SHS)
+    const levelKey = String(input.levelKey || 'jhs').toLowerCase();
+    const prompt =
+      levelKey === 'shs'
+        ? buildShsLessonPrompt(input)
+        : levelKey === 'kg'
+          ? buildKgLessonPrompt(input)
+          : buildBasicOrJhsLessonPrompt(input);
+
+    const maxTok = levelKey === 'shs' ? 8000 : 7000;
+    const lessonDoc = await runJsonPrompt(provider, prompt, maxTok);
 
     lessonDoc.docType = 'lesson_plan';
-    lessonDoc.formatType = input.levelKey === 'shs' ? 'shs' : 'basic_jhs';
+    lessonDoc.formatType =
+      levelKey === 'shs'
+        ? 'shs'
+        : levelKey === 'kg'
+          ? 'kg'
+          : levelKey === 'primary'
+            ? 'primary'
+            : 'jhs';
     lessonDoc.generatedBy = modelLabel;
 
     if (lessonDoc.meta) {
       lessonDoc.meta.weekNumber = normalizeWeekLabel(input.weekNumber || lessonDoc.meta.weekNumber);
       lessonDoc.meta.weekEnding = formatReadableDate(input.weekEnding || lessonDoc.meta.weekEnding);
-      if (
-        lessonDoc.meta.contentStandard &&
-        !new RegExp(`^${prefix}\\.\\d`, 'i').test(String(lessonDoc.meta.contentStandard))
-      ) {
-        lessonDoc.meta.contentStandard = `${csCode}: ${lessonDoc.meta.contentStandard}`;
-      }
-      if (
-        lessonDoc.meta.indicator &&
-        !new RegExp(`^${prefix}\\.\\d`, 'i').test(String(lessonDoc.meta.indicator))
-      ) {
-        lessonDoc.meta.indicator = `${indCode}: ${lessonDoc.meta.indicator}`;
+
+      if (levelKey === 'shs') {
+        const daysCount = Math.min(5, Math.max(1, Number(input.daysPerWeek || 5)));
+        const durations = resolveShsDurations(input.lessonDurations, daysCount);
+        lessonDoc.meta.lessonDurations = durations;
+        lessonDoc.meta.duration = formatShsDurationSummary(durations);
+        lessonDoc.meta.form =
+          lessonDoc.meta.form || `SHS ${extractShsYearNum(String(input.className || 'SHS 1'))}`;
+        if (Array.isArray(lessonDoc.meta.contentStandards) && lessonDoc.meta.contentStandards.length) {
+          lessonDoc.meta.contentStandard = lessonDoc.meta.contentStandards[0];
+        } else if (lessonDoc.meta.contentStandard) {
+          lessonDoc.meta.contentStandards = [String(lessonDoc.meta.contentStandard)];
+        }
+        if (Array.isArray(lessonDoc.meta.learningIndicators) && lessonDoc.meta.learningIndicators.length) {
+          lessonDoc.meta.indicator = lessonDoc.meta.learningIndicators.join('\n');
+        } else if (lessonDoc.meta.indicator) {
+          lessonDoc.meta.learningIndicators = [String(lessonDoc.meta.indicator)];
+        }
+      } else {
+        const prefix = buildClassPrefix(String(input.className || 'Basic 7 (JHS 1)'));
+        const suffix = String(input.codeSuffix || '1.1.1');
+        const csCode = `${prefix}.${suffix}`;
+        const indCode = `${prefix}.${suffix}.1`;
+        if (
+          lessonDoc.meta.contentStandard &&
+          !new RegExp(`^${prefix}\\.\\d`, 'i').test(String(lessonDoc.meta.contentStandard))
+        ) {
+          lessonDoc.meta.contentStandard = `${csCode}: ${lessonDoc.meta.contentStandard}`;
+        }
+        if (
+          lessonDoc.meta.indicator &&
+          !new RegExp(`^${prefix}\\.\\d`, 'i').test(String(lessonDoc.meta.indicator))
+        ) {
+          lessonDoc.meta.indicator = `${indCode}: ${lessonDoc.meta.indicator}`;
+        }
       }
     }
 
     if (Array.isArray(lessonDoc.days)) {
-      lessonDoc.days = lessonDoc.days.map((d: Record<string, unknown>) => ({
-        ...d,
-        remarks: '',
-      }));
+      const daysCount = Math.min(5, Math.max(1, Number(input.daysPerWeek || 5)));
+      const durations = levelKey === 'shs' ? resolveShsDurations(input.lessonDurations, daysCount) : [];
+      lessonDoc.days = lessonDoc.days.map((d: Record<string, unknown>, idx: number) => {
+        if (levelKey === 'shs') {
+          const mins = durations[idx] || Number(d.durationMinutes) || 60;
+          const acts = Array.isArray(d.activities) ? d.activities : [];
+          // Keep backward-compatible flat strings populated alongside rich structured activities
+          const flatTeacher = acts
+            .map(
+              (a: Record<string, unknown>, ai: number) =>
+                `Activity ${ai + 1} (${a.minutes || 15} mins) — ${a.title || ''}:\n${
+                  Array.isArray(a.teacherSteps) ? a.teacherSteps.join('\n') : String(a.teacherSteps || '')
+                }`
+            )
+            .join('\n\n');
+          const flatLearner = acts
+            .map(
+              (a: Record<string, unknown>, ai: number) =>
+                `Activity ${ai + 1}: ${
+                  Array.isArray(a.learnerSteps) ? a.learnerSteps.join(' ') : String(a.learnerSteps || '')
+                }`
+            )
+            .join('\n\n');
+          return {
+            ...d,
+            lessonNumber: Number(d.lessonNumber) || idx + 1,
+            durationMinutes: mins,
+            reflectionPrompts:
+              Array.isArray(d.reflectionPrompts) && d.reflectionPrompts.length
+                ? d.reflectionPrompts
+                : OFFICIAL_SHS_REFLECTION_PROMPTS,
+            phase2Main: d.phase2Main || flatTeacher,
+            learnerActivities: d.learnerActivities || flatLearner,
+            phase3Reflection: d.phase3Reflection || String(d.lessonClosure || ''),
+            remarks: '',
+          };
+        }
+        return {
+          ...d,
+          remarks: '',
+        };
+      });
     }
 
     return new Response(JSON.stringify({ document: lessonDoc }), {
