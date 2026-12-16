@@ -88,6 +88,261 @@ export async function uploadPreviewToCloudinary({ file = null, dataUrl = '', alr
 }
 
 /**
+ * Renders a crisp, watermarked, bottom-blurred A4 Page-1 visual preview PNG/JPEG of ANY
+ * LearningPad-generated document (Lesson Plan, SHS 2024+ Planner, KG Play Plan, 12-Wk Scheme, or DoK Exam)
+ * so generated files sold directly from the app automatically display real visual sheet previews on Cloudinary CDN!
+ */
+export function renderDocumentPage1PreviewDataUrl(doc) {
+  try {
+    if (!doc || typeof document === 'undefined') return '';
+    const m = doc.meta || {};
+    const w = 720;
+    const h = 960;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return '';
+
+    const wrapLines = (text, maxWidth, maxLines = 4) => {
+      const words = String(text || '').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean);
+      const lines = [];
+      let current = '';
+      for (const word of words) {
+        const test = current ? `${current} ${word}` : word;
+        if (ctx.measureText(test).width > maxWidth && current) {
+          lines.push(current);
+          current = word;
+          if (lines.length >= maxLines) break;
+        } else {
+          current = test;
+        }
+      }
+      if (current && lines.length < maxLines) lines.push(current);
+      return lines;
+    };
+
+    // Crisp off-white A4 paper background
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+
+    // Top institutional emerald bar
+    ctx.fillStyle = '#0F5132';
+    ctx.fillRect(0, 0, w, 14);
+
+    // Subtle page border
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.lineWidth = 2;
+    ctx.strokeRect(18, 26, w - 36, h - 44);
+
+    // Header Title Block
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#475569';
+    ctx.font = '700 13px sans-serif';
+    ctx.fillText('GHANA EDUCATION SERVICE (GES / NaCCA) — OFFICIAL TEMPLATE', w / 2, 64);
+
+    const docHeading =
+      doc.docType === 'exam'
+        ? String(m.term || 'END OF TERM EXAMINATION').toUpperCase()
+        : doc.docType === 'scheme'
+          ? 'TERMLY SCHEME OF LEARNING'
+          : doc.formatType === 'shs'
+            ? 'NEW SHS WEEKLY LEARNING PLANNER (2024+)'
+            : doc.formatType === 'kg'
+              ? 'KINDERGARTEN PLAY-BASED WEEKLY PLAN'
+              : 'WEEKLY LESSON PLAN (3-PHASE MATRIX)';
+
+    ctx.fillStyle = '#0F172A';
+    ctx.font = '800 22px sans-serif';
+    ctx.fillText(docHeading.slice(0, 48), w / 2, 96);
+
+    ctx.fillStyle = '#0F766E';
+    ctx.font = '700 15px sans-serif';
+    ctx.fillText(`${m.subject || 'Subject'}  ·  ${m.className || 'Class'}`, w / 2, 122);
+
+    // Double institutional rule
+    ctx.strokeStyle = '#0F172A';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(46, 140);
+    ctx.lineTo(w - 46, 140);
+    ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(46, 145);
+    ctx.lineTo(w - 46, 145);
+    ctx.stroke();
+
+    // Metadata box
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#F8FAFC';
+    ctx.fillRect(46, 160, w - 92, 64);
+    ctx.strokeStyle = '#CBD5E1';
+    ctx.strokeRect(46, 160, w - 92, 64);
+
+    ctx.fillStyle = '#334155';
+    ctx.font = '700 13px sans-serif';
+    ctx.fillText(`Term / Schedule: ${m.term || 'Term 1'}${m.weekNumber ? ` · ${m.weekNumber}` : ''}`, 60, 186);
+    ctx.fillText(`Duration: ${m.duration || '60 mins'}`, 400, 186);
+    ctx.font = '600 12px sans-serif';
+    ctx.fillStyle = '#475569';
+    const subMeta =
+      doc.docType === 'exam'
+        ? `Total Marks: ${m.totalMarks || 70} · Includes Separate Official Marking Scheme${doc.tableOfSpecification ? ' & DoK Blueprint' : ''}`
+        : `Strand / Topic: ${String(m.strand || m.topic || m.subStrand || 'Official NaCCA Aligned').slice(0, 72)}`;
+    ctx.fillText(subMeta, 60, 210);
+
+    // Body Preview Content (Authentic top ~60%, then softly blurred bottom)
+    let y = 256;
+    const drawSectionHeading = (label) => {
+      ctx.fillStyle = '#EAF2EE';
+      ctx.fillRect(46, y - 18, w - 92, 28);
+      ctx.fillStyle = '#0F3D31';
+      ctx.font = '700 13px sans-serif';
+      ctx.fillText(label, 58, y);
+      y += 28;
+    };
+
+    if (doc.docType === 'exam') {
+      const mcqs = Array.isArray(doc.objectives) ? doc.objectives : Array.isArray(doc.sectionA) ? doc.sectionA : [];
+      const theory = Array.isArray(doc.theory) ? doc.theory : Array.isArray(doc.sectionB) ? doc.sectionB : [];
+      drawSectionHeading(`SECTION A — OBJECTIVE TEST (${mcqs.length} Questions · 1 Mark Each)`);
+      ctx.font = '600 13px sans-serif';
+      mcqs.slice(0, 4).forEach((q, idx) => {
+        ctx.fillStyle = '#0F172A';
+        const qLines = wrapLines(`${q.number || idx + 1}. ${q.question || ''}`, w - 116, 2);
+        qLines.forEach((ln) => {
+          ctx.fillText(ln, 54, y);
+          y += 19;
+        });
+        ctx.fillStyle = '#475569';
+        ctx.font = '500 12px sans-serif';
+        const opts = (q.options || []).slice(0, 4);
+        const row1 = `A. ${String(opts[0] || '').slice(0, 32)}    B. ${String(opts[1] || '').slice(0, 32)}`;
+        const row2 = `C. ${String(opts[2] || '').slice(0, 32)}    D. ${String(opts[3] || '').slice(0, 32)}`;
+        ctx.fillText(row1, 70, y);
+        y += 17;
+        ctx.fillText(row2, 70, y);
+        y += 24;
+        ctx.font = '600 13px sans-serif';
+      });
+      if (y < 740 && theory.length > 0) {
+        drawSectionHeading(`SECTION B — THEORY (${theory.length} Questions + Separate Marking Scheme)`);
+        ctx.fillStyle = '#0F172A';
+        const tLines = wrapLines(`Question 1 (${theory[0].marks || 15} Marks): ${theory[0].prompt || ''}`, w - 116, 3);
+        tLines.forEach((ln) => {
+          ctx.fillText(ln, 54, y);
+          y += 19;
+        });
+      }
+    } else if (doc.docType === 'scheme') {
+      const weeks = Array.isArray(doc.weeks) ? doc.weeks : [];
+      drawSectionHeading(`TERMLY SCHEME MATRIX (${weeks.length} WEEKS MAPPED)`);
+      weeks.slice(0, 7).forEach((wk) => {
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillRect(46, y - 14, w - 92, 66);
+        ctx.strokeStyle = '#E2E8F0';
+        ctx.strokeRect(46, y - 14, w - 92, 66);
+        ctx.fillStyle = '#0F766E';
+        ctx.font = '700 13px sans-serif';
+        ctx.fillText(`${wk.week || ''} (${wk.weekEnding || ''}) — ${String(wk.strand || '').slice(0, 42)}`, 58, y + 4);
+        ctx.fillStyle = '#334155';
+        ctx.font = '500 12px sans-serif';
+        ctx.fillText(String(wk.subStrand || '').slice(0, 76), 58, y + 24);
+        ctx.fillStyle = '#64748B';
+        ctx.font = '500 11px sans-serif';
+        ctx.fillText(`Std: ${wk.contentStandard || ''}  ·  Ind: ${wk.indicator || ''}`, 58, y + 42);
+        y += 76;
+      });
+    } else {
+      const days = Array.isArray(doc.days) ? doc.days : [];
+      drawSectionHeading('CURRICULUM STANDARDS & INDICATORS');
+      ctx.fillStyle = '#1E293B';
+      ctx.font = '600 12.5px sans-serif';
+      const csLines = wrapLines(`Content Standard: ${m.contentStandard || (m.contentStandards || [])[0] || ''}`, w - 112, 2);
+      csLines.forEach((ln) => {
+        ctx.fillText(ln, 54, y);
+        y += 19;
+      });
+      const indLines = wrapLines(`Indicator: ${m.indicator || (m.learningIndicators || [])[0] || ''}`, w - 112, 2);
+      indLines.forEach((ln) => {
+        ctx.fillText(ln, 54, y);
+        y += 19;
+      });
+      y += 14;
+      drawSectionHeading(`DAILY LESSON PLAN (${days.length} LESSONS INCLUDED)`);
+      days.slice(0, 3).forEach((d, idx) => {
+        ctx.fillStyle = '#0F766E';
+        ctx.font = '700 13px sans-serif';
+        ctx.fillText(
+          `${d.lessonNumber ? `Lesson ${d.lessonNumber} · ` : ''}${d.day || `Day ${idx + 1}`}${d.durationMinutes ? ` (${d.durationMinutes} mins)` : ''} — ${String(d.focus || '').slice(0, 42)}`,
+          54,
+          y
+        );
+        y += 20;
+        ctx.fillStyle = '#334155';
+        ctx.font = '500 12px sans-serif';
+        const stLines = wrapLines(`Starter: ${d.phase1Starter || ''}`, w - 112, 2);
+        stLines.forEach((ln) => {
+          ctx.fillText(ln, 62, y);
+          y += 18;
+        });
+        const mainLines = wrapLines(`Main: ${d.phase2Main || ''}`, w - 112, 3);
+        mainLines.forEach((ln) => {
+          ctx.fillText(ln, 62, y);
+          y += 18;
+        });
+        y += 18;
+      });
+    }
+
+    // Softly blur the bottom 38% so buyers inspect real formatting without stealing full content
+    const blurTop = Math.round(h * 0.62);
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, blurTop, w, h - blurTop);
+    ctx.clip();
+    ctx.filter = 'blur(8px)';
+    ctx.drawImage(canvas, 0, 0);
+    ctx.restore();
+
+    // Emerald gradient fade over locked bottom portion
+    const grad = ctx.createLinearGradient(0, blurTop, 0, h);
+    grad.addColorStop(0, 'rgba(6, 44, 34, 0.08)');
+    grad.addColorStop(1, 'rgba(6, 44, 34, 0.90)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, blurTop, w, h - blurTop);
+
+    // Tiled diagonal anti-theft watermark baked directly into pixels
+    ctx.save();
+    ctx.translate(w / 2, h / 2);
+    ctx.rotate(-Math.PI / 6);
+    ctx.font = '800 20px sans-serif';
+    ctx.fillStyle = 'rgba(15, 118, 110, 0.22)';
+    ctx.textAlign = 'center';
+    for (let wy = -h; wy < h; wy += 110) {
+      for (let wx = -w; wx < w; wx += 320) {
+        ctx.fillText('LEARNINGPAD PREVIEW · LOCKED', wx, wy);
+      }
+    }
+    ctx.restore();
+
+    // Crisp gold lock banner at bottom
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#FCD34D';
+    ctx.font = '800 16px sans-serif';
+    ctx.fillText('UNLOCK FULL EDITABLE WORD (.docx) & PDF VIA MOMO', w / 2, h - 42);
+    ctx.fillStyle = '#E2E8F0';
+    ctx.font = '600 12px sans-serif';
+    ctx.fillText('Protected Sample Preview · LearningPad GH Staffroom Market', w / 2, h - 20);
+
+    return canvas.toDataURL('image/jpeg', 0.82);
+  } catch {
+    return '';
+  }
+}
+
+/**
  * Generates a strict 25% free preview object from a LearningPad document
  * so buyers can inspect structure & quality WITHOUT leaking the full paid document.
  */
@@ -354,6 +609,21 @@ export async function publishLearningPadDocToMarket({
 
   const preview = buildSafePreviewFromDoc(doc);
   const m = doc.meta || {};
+
+  // Auto-generate visual Page-1 watermarked preview image & upload to Cloudinary CDN!
+  const renderedDataUrl = renderDocumentPage1PreviewDataUrl(doc);
+  if (renderedDataUrl) {
+    const cloudPreview = await uploadPreviewToCloudinary({
+      dataUrl: renderedDataUrl,
+      alreadyBaked: true,
+    });
+    if (cloudPreview?.previewImageUrl) {
+      preview.previewImageUrl = cloudPreview.previewImageUrl;
+      preview.previewThumbUrl = cloudPreview.previewThumbUrl || cloudPreview.previewImageUrl;
+    } else {
+      preview.previewImageDataUrl = renderedDataUrl;
+    }
+  }
   const levelKey =
     doc.formatType === 'shs' || /shs/i.test(m.className || '')
       ? 'shs'

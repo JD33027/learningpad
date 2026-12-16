@@ -163,6 +163,7 @@ export default function MarketplacePage({
   const [sellBusy, setSellBusy] = useState(false);
   const [sellError, setSellError] = useState('');
   const [selectedLibDocId, setSelectedLibDocId] = useState('');
+  const [stagedSellDoc, setStagedSellDoc] = useState(null);
   const [libForm, setLibForm] = useState({ title: '', description: '', priceGHS: 15 });
   const [uploadFile, setUploadFile] = useState(null);
   const [previewImageDataUrl, setPreviewImageDataUrl] = useState('');
@@ -220,6 +221,7 @@ export default function MarketplacePage({
       return;
     }
     setSellError('');
+    setStagedSellDoc(initialSellDoc);
     setSelectedLibDocId(initialSellDoc.id);
     setLibForm({
       title:
@@ -263,10 +265,13 @@ export default function MarketplacePage({
     });
   }, [listings, query, levelFilter, typeFilter]);
 
-  const sellableLibraryDocs = useMemo(
-    () => (library || []).filter((d) => d && !d.isSample),
-    [library]
-  );
+  const sellableLibraryDocs = useMemo(() => {
+    const base = (library || []).filter((d) => d && !d.isSample);
+    if (stagedSellDoc && !stagedSellDoc.isSample && !base.some((d) => d.id === stagedSellDoc.id)) {
+      return [stagedSellDoc, ...base];
+    }
+    return base;
+  }, [library, stagedSellDoc]);
 
   const openSellModal = () => {
     if (!user) {
@@ -318,7 +323,10 @@ export default function MarketplacePage({
     try {
       let created;
       if (sellMode === 'library') {
-        const doc = sellableLibraryDocs.find((d) => d.id === selectedLibDocId);
+        const doc =
+          sellableLibraryDocs.find((d) => d.id === selectedLibDocId) ||
+          stagedSellDoc ||
+          sellableLibraryDocs[0];
         if (!doc) throw new Error('Select a saved document from your Library.');
         created = await publishLearningPadDocToMarket({
           user,
@@ -341,6 +349,7 @@ export default function MarketplacePage({
       }
 
       setSellOpen(false);
+      setStagedSellDoc(null);
       setUploadFile(null);
       setPreviewImageDataUrl('');
       await loadMarketData();
@@ -1486,6 +1495,10 @@ export default function MarketplacePage({
                           className="lp-input mt-2 text-sm font-bold"
                         />
                       </div>
+
+                      <p className="rounded-lg bg-emerald-500/12 px-3 py-2 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                        ✓ Auto-Preview Included: LearningPad automatically renders a watermarked, bottom-blurred Page 1 preview image (hosted on Cloudinary CDN) + sample snippet so buyers inspect quality safely without stealing your full file!
+                      </p>
                     </>
                   )
                 ) : (
