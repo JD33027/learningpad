@@ -203,7 +203,7 @@ export default function TeacherProfilePage({
     setStaffroomBusy(true);
     setStaffroomMsg('');
     try {
-      onSaveProfile(form);
+      await onSaveProfile(form);
       const res = await onJoinOrCreateSchoolCode('');
       if (res?.schoolCode) {
         setForm((prev) => ({ ...prev, schoolCode: res.schoolCode }));
@@ -928,7 +928,13 @@ export default function TeacherProfilePage({
               </div>
 
               {staffroomMsg && (
-                <p className="rounded-lg bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-700 dark:text-blue-300">
+                <p
+                  className={`rounded-lg px-3 py-2 text-xs font-semibold ${
+                    /not found|no school staffroom|could not/i.test(staffroomMsg)
+                      ? 'bg-red-500/12 text-red-600 dark:text-red-400'
+                      : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                  }`}
+                >
                   {staffroomMsg}
                 </p>
               )}

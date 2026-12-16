@@ -262,7 +262,6 @@ export async function saveTeacherProfileCloud(user, profile) {
       current_term: profile.currentTerm || 'Term 1',
       show_school_publicly:
         profile.showSchoolPublicly !== undefined ? Boolean(profile.showSchoolPublicly) : true,
-      school_code: profile.schoolCode || '',
       teaching_subjects: Array.isArray(profile.teachingSubjects) ? profile.teachingSubjects : [],
       custom_subjects: Array.isArray(profile.customSubjects) ? profile.customSubjects : [],
     })
